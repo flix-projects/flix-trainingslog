@@ -1,0 +1,290 @@
+/* =========================================================================
+   DESIGN-SYSTEM: ZWEI UMSCHALTBARE STYLE-PROFILE + DISZIPLIN-PALETTE
+   Variante A: "Grounded Editorial Dark" (Standard)
+   Variante B: "Clean Athletic Light"
+   ========================================================================= */
+
+body[data-style="editorial-dark"] {
+  --ui-bg: #0F1115;
+  --ui-card: #181B22;
+  --ui-subtle: #1F242E;
+  --ui-hover: #242A36;
+  --ui-border: #262B36;
+  --ui-border-strong: #353C4B;
+  --ui-text: #F3F4F6;
+  --ui-muted: #9CA3AF;
+  --ui-faint: #6B7280;
+  --ui-shadow: 0 2px 10px rgba(0, 0, 0, 0.30);
+  --ui-shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.55);
+
+  /* Disziplin-Farbpalette (Editorial Dark – klar getrennt ohne Verwechslung) */
+  --d-football: #259656;
+  --d-football-deep: #1E7E48;
+  --d-club-blue: #2B6FE8;
+  --d-club-white: #FFFFFF;
+  --d-run-dog: #E06D3B;
+  --d-run-solo: #0EA5E9;
+  --d-gym: #EAB308;
+  --d-gym-deep: #CA8A04;
+  --d-gym-fg: #111318;
+  --d-danger: #EF4444;
+  --d-pr: #F59E0B;
+  --d-action: #F3F4F6;
+  --d-action-fg: #0F1115;
+
+  /* Muskel-Heatmap (4-stufig kontraststark: blasses Gelb -> Orange -> feuriges Tiefrot) */
+  --hm-neutral: #252A36;
+  --hm-s1: #FDE68A;
+  --hm-s2: #FB923C;
+  --hm-s3: #EA580C;
+  --hm-s4: #DC2626;
+}
+
+body[data-style="athletic-light"] {
+  --ui-bg: #F6F5F2;
+  --ui-card: #FFFFFF;
+  --ui-subtle: #EFEDE8;
+  --ui-hover: #E7E4DD;
+  --ui-border: #E4E2DD;
+  --ui-border-strong: #CECBC3;
+  --ui-text: #14171F;
+  --ui-muted: #5C6475;
+  --ui-faint: #848C9C;
+  --ui-shadow: 0 1px 3px rgba(20, 23, 31, 0.05), 0 4px 12px rgba(20, 23, 31, 0.03);
+  --ui-shadow-lg: 0 16px 36px rgba(20, 23, 31, 0.14);
+
+  /* Disziplin-Farbpalette (Clean Athletic Light – klar getrennt & tageslichttauglich) */
+  --d-football: #1E7E48;
+  --d-football-deep: #166534;
+  --d-club-blue: #1D5FD6;
+  --d-club-white: #FFFFFF;
+  --d-run-dog: #C85A27;
+  --d-run-solo: #0284C7;
+  --d-gym: #A16207;
+  --d-gym-deep: #854D0E;
+  --d-gym-fg: #FFFFFF;
+  --d-danger: #DC2626;
+  --d-pr: #B45309;
+  --d-action: #14171F;
+  --d-action-fg: #FFFFFF;
+
+  /* Muskel-Heatmap (klar gestuft für Tageslicht) */
+  --hm-neutral: #E6E3DC;
+  --hm-s1: #FDE047;
+  --hm-s2: #FB923C;
+  --hm-s3: #EA580C;
+  --hm-s4: #B91C1C;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.tabular-nums { font-variant-numeric: tabular-nums; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+.ui-card {
+  background: var(--ui-card);
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  box-shadow: var(--ui-shadow);
+}
+.ui-subtle {
+  background: var(--ui-subtle);
+  border: 1px solid var(--ui-border);
+}
+
+/* Disziplin-Tints (Fast-Log & Empfehlungen) */
+.tint-run-dog {
+  background: color-mix(in srgb, var(--d-run-dog) 11%, var(--ui-card));
+  border-color: color-mix(in srgb, var(--d-run-dog) 34%, var(--ui-border));
+}
+.tint-run-solo {
+  background: color-mix(in srgb, var(--d-run-solo) 11%, var(--ui-card));
+  border-color: color-mix(in srgb, var(--d-run-solo) 34%, var(--ui-border));
+}
+.tint-gym {
+  background: color-mix(in srgb, var(--d-gym) 11%, var(--ui-card));
+  border-color: color-mix(in srgb, var(--d-gym) 36%, var(--ui-border));
+}
+.tint-football {
+  background: color-mix(in srgb, var(--d-football) 11%, var(--ui-card));
+  border-color: color-mix(in srgb, var(--d-club-blue) 38%, var(--ui-border));
+}
+
+/* Subtile getönte Karten-Hintergründe in „Letzte Einheiten“ */
+.card-tint-run-dog {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--d-run-dog) 11%, var(--ui-card)) 0%, var(--ui-card) 56%);
+  border-color: color-mix(in srgb, var(--d-run-dog) 26%, var(--ui-border));
+}
+.card-tint-run-solo {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--d-run-solo) 11%, var(--ui-card)) 0%, var(--ui-card) 56%);
+  border-color: color-mix(in srgb, var(--d-run-solo) 26%, var(--ui-border));
+}
+.card-tint-gym {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--d-gym) 11%, var(--ui-card)) 0%, var(--ui-card) 56%);
+  border-color: color-mix(in srgb, var(--d-gym) 26%, var(--ui-border));
+}
+.card-tint-football {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--d-football) 12%, var(--ui-card)) 0%, color-mix(in srgb, var(--d-club-blue) 5%, var(--ui-card)) 45%, var(--ui-card) 72%);
+  border-color: color-mix(in srgb, var(--d-club-blue) 32%, var(--ui-border));
+}
+
+.pill-run-dog { background: color-mix(in srgb, var(--d-run-dog) 16%, transparent); color: var(--d-run-dog); }
+.pill-run-solo { background: color-mix(in srgb, var(--d-run-solo) 16%, transparent); color: var(--d-run-solo); }
+.pill-gym { background: color-mix(in srgb, var(--d-gym) 16%, transparent); color: var(--d-gym); }
+.pill-football { background: color-mix(in srgb, var(--d-football) 16%, transparent); color: var(--d-football); }
+.pill-club { background: var(--d-club-blue); color: var(--d-club-white); }
+.pill-pr {
+  background: color-mix(in srgb, var(--d-pr) 18%, transparent);
+  color: var(--d-pr);
+  border: 1px solid color-mix(in srgb, var(--d-pr) 38%, transparent);
+}
+
+.field-input {
+  width: 100%;
+  background: var(--ui-subtle);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  padding: 0.65rem 0.875rem;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  outline: none;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.field-input::placeholder { color: var(--ui-faint); }
+.field-input:focus {
+  border-color: var(--d-club-blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--d-club-blue) 20%, transparent);
+}
+
+.btn-action {
+  background: var(--d-action);
+  color: var(--d-action-fg);
+  border-radius: 12px;
+  font-weight: 600;
+  transition: opacity 130ms ease, transform 90ms ease;
+}
+.btn-action:hover { opacity: 0.9; }
+.btn-action:active { transform: scale(0.975); }
+
+.btn-secondary {
+  background: var(--ui-subtle);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  font-weight: 500;
+  transition: border-color 130ms ease, background-color 130ms ease, transform 90ms ease;
+}
+.btn-secondary:hover { border-color: var(--ui-border-strong); background: var(--ui-hover); }
+.btn-secondary:active { transform: scale(0.98); }
+
+.stepper-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--ui-card);
+  border: 1px solid var(--ui-border);
+  color: var(--ui-text);
+  font-weight: 700;
+  font-size: 1.05rem;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 100ms ease, transform 80ms ease;
+}
+.stepper-btn:active { transform: scale(0.93); background: var(--ui-hover); }
+
+.inline-num-input {
+  background: transparent;
+  color: var(--ui-text);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 0.2rem 0.15rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+  -moz-appearance: textfield;
+}
+.inline-num-input::-webkit-outer-spin-button,
+.inline-num-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.inline-num-input:focus {
+  background: var(--ui-subtle);
+  border-color: var(--d-club-blue);
+}
+
+.nav-pill {
+  color: var(--ui-muted);
+  transition: color 130ms ease, background-color 130ms ease;
+}
+.nav-pill[aria-selected="true"] {
+  color: var(--ui-text);
+  background: var(--ui-card);
+  font-weight: 600;
+  box-shadow: var(--ui-shadow);
+}
+
+.bottom-nav-btn { color: var(--ui-muted); transition: color 120ms ease; }
+.bottom-nav-btn[aria-selected="true"] { color: var(--ui-text); font-weight: 700; }
+
+.mobile-bottom-bar {
+  padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
+}
+
+.club-badge-frame {
+  background: #FFFFFF;
+  border: 2px solid var(--d-club-blue);
+  box-shadow: 0 1px 4px rgba(29, 95, 214, 0.25);
+}
+
+.chart-tooltip {
+  position: fixed;
+  z-index: 95;
+  pointer-events: none;
+  background: var(--ui-card);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 12px;
+  padding: 0.65rem 0.8rem;
+  font-size: 12px;
+  line-height: 1.45;
+  box-shadow: var(--ui-shadow-lg);
+  max-width: 265px;
+  opacity: 0;
+  transition: opacity 100ms ease;
+}
+.chart-tooltip.visible { opacity: 1; }
+
+.sheet-backdrop {
+  background: rgba(8, 10, 14, 0.65);
+  backdrop-filter: blur(5px);
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.toast-card {
+  animation: toastIn 180ms ease;
+  background: var(--ui-card);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border-strong);
+  box-shadow: var(--ui-shadow-lg);
+}
+
+.hm-part { transition: opacity 130ms ease, filter 130ms ease; }
+.hm-part:hover { opacity: 0.85; filter: brightness(1.08); }

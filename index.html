@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Trainings-Logbuch</title>
+  <meta name="description" content="Persönliches Trainings- &amp; Lauf-Logbuch für Fußball, Laufen (Hund &amp; Solo), Gym, Ergometer und Cindy – als offline-fähige Smartphone-PWA." />
+
+  <!-- PWA & Homescreen Meta -->
+  <meta id="meta-theme-color" name="theme-color" content="#0F1115" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Trainings-Logbuch" />
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png" />
+
+  <!-- Lokale, 100% offline-fähige Stylesheets -->
+  <link rel="stylesheet" href="./styles/utilities.css" />
+  <link rel="stylesheet" href="./styles/theme.css" />
+</head>
+<body data-style="editorial-dark" class="min-h-screen pb-24 sm:pb-10">
+
+  <div id="chart-tooltip" class="chart-tooltip" role="tooltip"></div>
+  <div id="toast-stack" class="fixed top-4 right-4 z-[90] flex flex-col gap-2 max-w-xs sm:max-w-sm pointer-events-none" aria-live="polite"></div>
+
+  <div class="max-w-5xl mx-auto px-3.5 sm:px-6 pt-4 sm:pt-6 space-y-5">
+
+    <!-- Header mit Style-Profile Switcher -->
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5">
+          <h1 class="text-lg sm:text-2xl font-bold tracking-tight truncate">Trainings-Logbuch</h1>
+          <span id="hdr-vo2" class="pill-run-solo px-2.5 py-0.5 rounded-full text-xs font-semibold tabular-nums shrink-0">VO₂max –</span>
+        </div>
+        <p class="text-xs mt-0.5 truncate" style="color:var(--ui-muted);">
+          Fußball · Laufen (Hund &amp; Solo) · Gym &amp; Cindy
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Live Style-Switcher (Variante A Dark vs. Variante B Light) -->
+        <div role="group" aria-label="Style-Profil wechseln" class="inline-flex p-0.5 rounded-xl text-xs" style="background:var(--ui-subtle); border:1px solid var(--ui-border);">
+          <button type="button" id="btn-style-dark" data-set-style="editorial-dark" class="px-2.5 py-1.5 rounded-lg cursor-pointer transition font-medium" title="Variante A: Grounded Editorial Dark">Dark</button>
+          <button type="button" id="btn-style-light" data-set-style="athletic-light" class="px-2.5 py-1.5 rounded-lg cursor-pointer transition font-medium" title="Variante B: Clean Athletic Light">Light</button>
+        </div>
+
+        <button id="btn-desktop-log" type="button" class="hidden sm:inline-flex btn-action px-4 py-2 text-xs items-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Fast-Log</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Desktop Navigation -->
+    <nav aria-label="Hauptnavigation" class="hidden sm:grid grid-cols-4 gap-1 p-1 rounded-xl" style="background:var(--ui-subtle); border:1px solid var(--ui-border);">
+      <button type="button" class="nav-pill py-2 px-3 rounded-lg text-xs cursor-pointer" data-tab="today" aria-selected="true">Heute &amp; Übersicht</button>
+      <button type="button" class="nav-pill py-2 px-3 rounded-lg text-xs cursor-pointer" data-tab="progress" aria-selected="false">Fortschritt &amp; PRs</button>
+      <button type="button" class="nav-pill py-2 px-3 rounded-lg text-xs cursor-pointer inline-flex items-center justify-center gap-1.5" data-tab="coach" aria-selected="false">
+        <span>Coach &amp; Updates</span>
+        <span id="desk-unread" class="hidden px-1.5 py-0.5 rounded-full text-xs leading-none tabular-nums font-bold" style="background:var(--d-gym); color:var(--d-gym-fg);">0</span>
+      </button>
+      <button type="button" class="nav-pill py-2 px-3 rounded-lg text-xs cursor-pointer" data-tab="catalog" aria-selected="false">Katalog &amp; Verein</button>
+    </nav>
+
+    <!-- Main View -->
+    <main id="app-main" class="space-y-5 min-w-0"></main>
+
+  </div>
+
+  <!-- Mobile Bottom Bar + Central Fast-Log FAB -->
+  <nav aria-label="Mobile Navigation" class="sm:hidden fixed bottom-0 inset-x-0 z-40 px-2 py-1.5 mobile-bottom-bar" style="background:var(--ui-card); border-top:1px solid var(--ui-border); box-shadow: var(--ui-shadow-lg);">
+    <div class="grid grid-cols-5 items-center max-w-md mx-auto">
+      <button type="button" class="bottom-nav-btn flex flex-col items-center gap-0.5 py-1 text-xs cursor-pointer" data-tab="today" aria-selected="true">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
+        <span>Heute</span>
+      </button>
+      <button type="button" class="bottom-nav-btn flex flex-col items-center gap-0.5 py-1 text-xs cursor-pointer" data-tab="progress" aria-selected="false">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+        <span>PRs</span>
+      </button>
+      <button id="btn-mobile-log" type="button" class="flex flex-col items-center justify-center -mt-5 cursor-pointer" aria-label="Fast-Log öffnen">
+        <span class="w-12 h-12 rounded-2xl flex items-center justify-center shadow-lg" style="background:var(--d-gym); color:var(--d-gym-fg);">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </span>
+      </button>
+      <button type="button" class="bottom-nav-btn relative flex flex-col items-center gap-0.5 py-1 text-xs cursor-pointer" data-tab="coach" aria-selected="false">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span>Coach</span>
+        <span id="mob-unread" class="hidden absolute top-0.5 right-3 w-4 h-4 rounded-full text-xs flex items-center justify-center leading-none tabular-nums font-bold" style="background:var(--d-gym); color:var(--d-gym-fg);">0</span>
+      </button>
+      <button type="button" class="bottom-nav-btn flex flex-col items-center gap-0.5 py-1 text-xs cursor-pointer" data-tab="catalog" aria-selected="false">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span>Katalog</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Fast-Log Sheet / Modal -->
+  <div id="log-sheet" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4 sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[93vh] flex flex-col overflow-hidden" style="background:var(--ui-card); border:1px solid var(--ui-border); box-shadow:var(--ui-shadow-lg);">
+      <div class="flex items-center justify-between px-5 py-4" style="border-bottom:1px solid var(--ui-border);">
+        <div class="flex items-center gap-2 min-w-0">
+          <button id="btn-sheet-back" type="button" class="hidden p-1.5 -ml-1.5 rounded-lg cursor-pointer" style="color:var(--ui-muted);" aria-label="Zurück">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <h2 id="sheet-title" class="text-base font-bold truncate">Fast-Log</h2>
+        </div>
+        <button id="btn-sheet-close" type="button" class="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer" style="background:var(--ui-subtle); color:var(--ui-muted);" aria-label="Schließen">✕</button>
+      </div>
+      <div id="sheet-body" class="p-4 sm:p-5 overflow-y-auto space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- JSON Sync Modal -->
+  <div id="sync-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4 sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title">
+    <div class="w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[88vh] flex flex-col overflow-hidden" style="background:var(--ui-card); border:1px solid var(--ui-border); box-shadow:var(--ui-shadow-lg);">
+      <div class="flex items-center justify-between px-5 py-4" style="border-bottom:1px solid var(--ui-border);">
+        <h2 id="sync-modal-title" class="text-base font-bold">JSON Backup &amp; Sync</h2>
+        <button id="btn-close-sync" type="button" class="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer" style="background:var(--ui-subtle); color:var(--ui-muted);" aria-label="Schließen">✕</button>
+      </div>
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-3">
+        <div id="sync-status-bar" class="ui-subtle rounded-xl px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2" style="color:var(--ui-muted);"></div>
+        <div class="flex flex-wrap gap-2">
+          <label class="btn-action px-3 py-2 text-xs cursor-pointer inline-flex items-center gap-1.5">JSON-Datei laden<input id="input-upload-json" type="file" accept=".json,application/json" class="hidden" /></label>
+          <button id="btn-share-json" type="button" class="btn-secondary px-3 py-2 text-xs cursor-pointer hidden">Backup teilen</button>
+          <button id="btn-download-json" type="button" class="btn-secondary px-3 py-2 text-xs cursor-pointer">Download</button>
+          <button id="btn-copy-json" type="button" class="btn-secondary px-3 py-2 text-xs cursor-pointer">Kopieren</button>
+          <button id="btn-reset-data" type="button" class="ml-auto text-xs hover:underline px-2 py-1.5 cursor-pointer" style="color:var(--d-danger);">Zurücksetzen</button>
+        </div>
+        <div id="sync-preview" class="hidden rounded-xl p-3 text-xs space-y-2.5" style="background:color-mix(in srgb, var(--d-club-blue) 12%, var(--ui-subtle)); border:1px solid color-mix(in srgb, var(--d-club-blue) 35%, var(--ui-border));"></div>
+        <textarea id="sync-json-textarea" rows="8" class="field-input font-mono text-xs" spellcheck="false"></textarea>
+        <div id="sync-error" class="hidden text-xs" style="color:var(--d-danger);"></div>
+        <div class="flex flex-wrap justify-end gap-2">
+          <button id="btn-cancel-sync" type="button" class="btn-secondary px-4 py-2 text-xs cursor-pointer">Schließen</button>
+          <button id="btn-merge-json" type="button" class="btn-secondary px-4 py-2 text-xs cursor-pointer">Zusammenführen</button>
+          <button id="btn-apply-json" type="button" class="btn-action px-4 py-2 text-xs cursor-pointer">Ersetzen &amp; Importieren</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <datalist id="exercise-datalist"></datalist>
+  <datalist id="run-type-datalist"></datalist>
+  <datalist id="other-type-datalist"></datalist>
+
+  <!-- Modulare Vanilla-JS-Skripte (ohne Build-Step, 100% offline-fähig) -->
+  <script defer src="./js/seed.js"></script>
+  <script defer src="./js/store.js"></script>
+  <script defer src="./js/analytics.js"></script>
+  <script defer src="./js/charts.js"></script>
+  <script defer src="./js/app.js"></script>
+</body>
+</html>

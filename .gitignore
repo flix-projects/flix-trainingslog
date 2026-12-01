@@ -1,0 +1,11 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.log
+node_modules/
+
+# Persönliche Trainingsdaten & Backups (niemals ins öffentliche Repo pushen!)
+*backup*.json
+flix-trainingsdaten*.json
+flix-trainingslog*.json
+local-data/
