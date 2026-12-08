@@ -7,7 +7,7 @@
   <meta name="description" content="Persönliches Trainings- &amp; Lauf-Logbuch für Fußball, Laufen (Hund &amp; Solo), Gym, Ergometer und Cindy – als offline-fähige Smartphone-PWA." />
 
   <!-- PWA & Homescreen Meta -->
-  <meta id="meta-theme-color" name="theme-color" content="#0F1115" />
+  <meta id="meta-theme-color" name="theme-color" content="#13151B" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -34,7 +34,7 @@
       <div class="min-w-0">
         <div class="flex items-center gap-2.5">
           <h1 class="text-lg sm:text-2xl font-bold tracking-tight truncate">Trainings-Logbuch</h1>
-          <span id="hdr-vo2" class="pill-run-solo px-2.5 py-0.5 rounded-full text-xs font-semibold tabular-nums shrink-0">VO₂max –</span>
+          <button type="button" id="hdr-vo2" class="pill-run-solo glow-run-solo px-2.5 py-0.5 rounded-full text-xs font-semibold tabular-nums shrink-0 cursor-pointer hover:opacity-90 transition inline-flex items-center gap-1" style="border:1px solid color-mix(in srgb, var(--d-run-solo) 38%, transparent);" title="VO₂max aktualisieren &amp; Verlauf ansehen">VO₂max –</button>
         </div>
         <p class="text-xs mt-0.5 truncate" style="color:var(--ui-muted);">
           Fußball · Laufen (Hund &amp; Solo) · Gym &amp; Cindy
@@ -83,7 +83,7 @@
         <span>PRs</span>
       </button>
       <button id="btn-mobile-log" type="button" class="flex flex-col items-center justify-center -mt-5 cursor-pointer" aria-label="Fast-Log öffnen">
-        <span class="w-12 h-12 rounded-2xl flex items-center justify-center shadow-lg" style="background:var(--d-gym); color:var(--d-gym-fg);">
+        <span class="w-12 h-12 rounded-2xl flex items-center justify-center glow-fab" style="background:var(--d-gym); color:var(--d-gym-fg);">
           <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         </span>
       </button>
@@ -140,6 +140,17 @@
           <button id="btn-apply-json" type="button" class="btn-action px-4 py-2 text-xs cursor-pointer">Ersetzen &amp; Importieren</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- VO2max Quick-Edit & Verlauf Modal -->
+  <div id="vo2-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4 sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="vo2-modal-title">
+    <div class="w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl max-h-[85vh] flex flex-col overflow-hidden" style="background:var(--ui-card); border:1px solid var(--ui-border); box-shadow:var(--ui-shadow-lg);">
+      <div class="flex items-center justify-between px-5 py-4" style="border-bottom:1px solid var(--ui-border);">
+        <h2 id="vo2-modal-title" class="text-base font-bold">VO₂max (Garmin)</h2>
+        <button id="btn-close-vo2" type="button" class="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer" style="background:var(--ui-subtle); color:var(--ui-muted);" aria-label="Schließen">✕</button>
+      </div>
+      <div id="vo2-modal-body" class="p-4 sm:p-5 overflow-y-auto space-y-4"></div>
     </div>
   </div>
 

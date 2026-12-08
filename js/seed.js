@@ -26,6 +26,28 @@ const INTENSITY_LEVELS = [
   { val: 5, label: "Maximal" }
 ];
 
+const RUN_KINDS = [
+  { id: "basis", label: "Basis / Zone 2" },
+  { id: "interval", label: "Intervalle" },
+  { id: "tempo", label: "Tempo / Schwelle" },
+  { id: "long", label: "Langer Lauf" },
+  { id: "recovery", label: "Locker / Reg." }
+];
+
+const RUN_SURFACES = [
+  { id: "road", label: "Straße / Wald" },
+  { id: "track", label: "Sportplatz / Bahn" },
+  { id: "treadmill", label: "Laufband" },
+  { id: "trail", label: "Trail / Hügel" }
+];
+
+const INTERVAL_PRESETS = [
+  { label: "6×400m · 90s", reps: 6, work: "400 m", pace: "4:10", rest: "90s Trabpause", warmup: "10 min locker", cooldown: "10 min locker" },
+  { label: "4×1000m · 2'", reps: 4, work: "1000 m", pace: "4:30", rest: "2 min Trabpause", warmup: "10 min locker", cooldown: "8 min locker" },
+  { label: "8×200m Sprint", reps: 8, work: "200 m", pace: "3:45", rest: "90s Gehen/Traben", warmup: "12 min + ABC", cooldown: "8 min locker" },
+  { label: "10×1'/1'", reps: 10, work: "1 min", pace: "4:15", rest: "1 min locker", warmup: "10 min locker", cooldown: "8 min locker" }
+];
+
 const SEED_JSON = {
   profil: {
     club_name: DEFAULT_CLUB_NAME,
@@ -37,6 +59,7 @@ const SEED_JSON = {
       "Rumpf- und Beinstabilität ohne Überlastung für Spielbetrieb"
     ],
     garmin_vo2max: null,
+    vo2max_history: [],
     hr_zone2_max: 138,
     hr_threshold_min: 147,
     weekly_km_goal: 15,

@@ -5,35 +5,43 @@
    ========================================================================= */
 
 body[data-style="editorial-dark"] {
-  --ui-bg: #0F1115;
-  --ui-card: #181B22;
-  --ui-subtle: #1F242E;
-  --ui-hover: #242A36;
-  --ui-border: #262B36;
-  --ui-border-strong: #353C4B;
-  --ui-text: #F3F4F6;
-  --ui-muted: #9CA3AF;
-  --ui-faint: #6B7280;
-  --ui-shadow: 0 2px 10px rgba(0, 0, 0, 0.30);
-  --ui-shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.55);
+  --ui-bg: #13151B;
+  --ui-card: #1B1F27;
+  --ui-subtle: #232833;
+  --ui-hover: #2A303E;
+  --ui-border: #2E3442;
+  --ui-border-strong: #3E4658;
+  --ui-text: #F4F6FA;
+  --ui-muted: #9BA3B4;
+  --ui-faint: #6D7588;
+  --ui-shadow: 0 2px 12px rgba(0, 0, 0, 0.34);
+  --ui-shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.58);
 
-  /* Disziplin-Farbpalette (Editorial Dark – klar getrennt ohne Verwechslung) */
-  --d-football: #259656;
-  --d-football-deep: #1E7E48;
-  --d-club-blue: #2B6FE8;
+  /* Disziplin-Farbpalette (Anthrazit + dezenter Neon-Akzent) */
+  --d-football: #22C55E;
+  --d-football-deep: #16A34A;
+  --d-club-blue: #3B82F6;
   --d-club-white: #FFFFFF;
-  --d-run-dog: #E06D3B;
+  --d-run-dog: #F97316;
   --d-run-solo: #0EA5E9;
-  --d-gym: #EAB308;
+  --d-gym: #FACC15;
   --d-gym-deep: #CA8A04;
   --d-gym-fg: #111318;
   --d-danger: #EF4444;
   --d-pr: #F59E0B;
-  --d-action: #F3F4F6;
-  --d-action-fg: #0F1115;
+  --d-action: #F4F6FA;
+  --d-action-fg: #111318;
+
+  /* Dezenter Neon-Glow für Anthrazit-Theme */
+  --glow-gym: 0 0 12px rgba(250, 204, 21, 0.22);
+  --glow-run-dog: 0 0 12px rgba(249, 115, 22, 0.22);
+  --glow-run-solo: 0 0 12px rgba(14, 165, 233, 0.24);
+  --glow-football: 0 0 12px rgba(34, 197, 94, 0.22);
+  --glow-pr: 0 0 10px rgba(245, 158, 11, 0.22);
+  --glow-fab: 0 4px 18px rgba(250, 204, 21, 0.36);
 
   /* Muskel-Heatmap (4-stufig kontraststark: blasses Gelb -> Orange -> feuriges Tiefrot) */
-  --hm-neutral: #252A36;
+  --hm-neutral: #282E3B;
   --hm-s1: #FDE68A;
   --hm-s2: #FB923C;
   --hm-s3: #EA580C;
@@ -67,6 +75,13 @@ body[data-style="athletic-light"] {
   --d-pr: #B45309;
   --d-action: #14171F;
   --d-action-fg: #FFFFFF;
+
+  --glow-gym: none;
+  --glow-run-dog: none;
+  --glow-run-solo: none;
+  --glow-football: none;
+  --glow-pr: none;
+  --glow-fab: 0 8px 18px rgba(20, 23, 31, 0.18);
 
   /* Muskel-Heatmap (klar gestuft für Tageslicht) */
   --hm-neutral: #E6E3DC;
@@ -104,20 +119,31 @@ body {
 /* Disziplin-Tints (Fast-Log & Empfehlungen) */
 .tint-run-dog {
   background: color-mix(in srgb, var(--d-run-dog) 11%, var(--ui-card));
-  border-color: color-mix(in srgb, var(--d-run-dog) 34%, var(--ui-border));
+  border-color: color-mix(in srgb, var(--d-run-dog) 38%, var(--ui-border));
+  box-shadow: var(--glow-run-dog);
 }
 .tint-run-solo {
   background: color-mix(in srgb, var(--d-run-solo) 11%, var(--ui-card));
-  border-color: color-mix(in srgb, var(--d-run-solo) 34%, var(--ui-border));
+  border-color: color-mix(in srgb, var(--d-run-solo) 38%, var(--ui-border));
+  box-shadow: var(--glow-run-solo);
 }
 .tint-gym {
   background: color-mix(in srgb, var(--d-gym) 11%, var(--ui-card));
-  border-color: color-mix(in srgb, var(--d-gym) 36%, var(--ui-border));
+  border-color: color-mix(in srgb, var(--d-gym) 40%, var(--ui-border));
+  box-shadow: var(--glow-gym);
 }
 .tint-football {
   background: color-mix(in srgb, var(--d-football) 11%, var(--ui-card));
-  border-color: color-mix(in srgb, var(--d-club-blue) 38%, var(--ui-border));
+  border-color: color-mix(in srgb, var(--d-club-blue) 42%, var(--ui-border));
+  box-shadow: var(--glow-football);
 }
+
+.glow-fab { box-shadow: var(--glow-fab); }
+.glow-gym { box-shadow: var(--glow-gym); }
+.glow-run-dog { box-shadow: var(--glow-run-dog); }
+.glow-run-solo { box-shadow: var(--glow-run-solo); }
+.glow-football { box-shadow: var(--glow-football); }
+.glow-pr { box-shadow: var(--glow-pr); }
 
 /* Subtile getönte Karten-Hintergründe in „Letzte Einheiten“ */
 .card-tint-run-dog {
@@ -145,7 +171,8 @@ body {
 .pill-pr {
   background: color-mix(in srgb, var(--d-pr) 18%, transparent);
   color: var(--d-pr);
-  border: 1px solid color-mix(in srgb, var(--d-pr) 38%, transparent);
+  border: 1px solid color-mix(in srgb, var(--d-pr) 42%, transparent);
+  box-shadow: var(--glow-pr);
 }
 
 .field-input {

@@ -94,23 +94,37 @@ function analyzeRun(runId, opts = { silent: false, markRead: false }) {
   const p = state.db.profile, z2 = p.hr_zone2_max || 138, th = p.hr_threshold_min || 147;
   const durMin = (run.zeit_sec || 0) / 60, hr = run.puls_avg_bpm, hm = run.hoehenmeter_aufstieg || 0;
   const eff = durMin > 0 && hr ? Number((((run.distanz_km * 1000) / durMin) / hr).toFixed(3)) : null;
-  const modeTag = run.mit_hund ? "Mit Hund" : "Ohne Hund";
+  const modeTag = run.pico_free ? "Sportplatz · Pico frei" : (run.mit_hund ? "Mit Hund" : "Ohne Hund");
+  const structStr = formatRunStructureSummary(run);
+  const kind = run.run_kind || inferRunKind(run);
   let label = "Ausdauerlauf", sev = "positive", summary = "", rec = "";
 
-  if (hr && hr <= z2) {
-    label = hm >= 80 ? "Zone 2 + Hügelkraft" : "Zone-2 Grundlage";
+  if (kind === "interval") {
+    label = run.surface === "track" ? "Sportplatz-Intervalle (VO₂max)" : "Intervall-Training (VO₂max)";
+    summary = `${structStr || `${nf2.format(run.distanz_km)} km in ${run.zeit}`} (${modeTag}${hr ? ` · Ø ${hr} bpm` : ""}) – top Reiz für VO₂max & Fußball-Antritte.`;
+    rec = "Intensiver Schnelligkeitsreiz – 36–48h Abstand zu schwerem Beintraining oder Spiel einplanen; morgen lockerer Zone-2-Lauf mit Pico oder Oberkörper-Gym.";
+  } else if (kind === "recovery") {
+    label = "Regenerationslauf";
+    summary = `Lockere ${nf2.format(run.distanz_km)} km (${modeTag}) in ${run.pace_min_km} /km${hr ? ` bei ${hr} bpm` : ""} für aktive Erholung.`;
+    rec = "Fördert die Durchblutung ohne Ermüdung – nächste intensive Einheit ist voll möglich.";
+  } else if (kind === "long") {
+    label = "Langer Grundlagenlauf";
+    summary = `Starke Ausdauer-Einheit (${modeTag}): ${nf2.format(run.distanz_km)} km in ${run.zeit} (${run.pace_min_km} /km${hr ? `, ${hr} bpm` : ""}).`;
+    rec = "Erhöhte Beinermüdung – morgen Mobility oder Oberkörper-Gym bevorzugen.";
+  } else if (hr && hr <= z2) {
+    label = hm >= 80 ? "Zone 2 + Hügelkraft" : "Zone-2 Basis";
     summary = `${nf2.format(run.distanz_km)} km (${modeTag}) in ${run.pace_min_km} /km bei ${hr} bpm${hm ? ` (+${hm} hm)` : ""} – optimal für deine aerobe Fußball-Basis.`;
-    rec = "Gut verträglich – innerhalb von 24h problemlos mit Gym oder Fußball kombinierbar.";
+    rec = "Gut verträglich – innerhalb von 24h problemlos mit Gym, Sportplatz-Intervallen oder Fußball kombinierbar.";
   } else if (hr && hr < th) {
     label = "Zone 3 · Aerobe Kapazität"; sev = "info";
     summary = `Zügiger Lauf (${modeTag}, ${run.pace_min_km} /km, ${hr} bpm) im oberen Grundlagenbereich.`;
-    rec = `Nächsten Grundlagenlauf bewusst ruhiger unter ${z2} bpm halten.`;
+    rec = `Nächsten Basis-Lauf mit Pico bewusst ruhiger unter ${z2} bpm halten – oder gezielt Sportplatz-Intervalle einbauen.`;
   } else if (hr && hr >= th) {
     label = "Schwellentempo (Zone 4)";
-    summary = `Starker Schwellenreiz (${modeTag}): ${nf2.format(run.distanz_km)} km in ${run.pace_min_km} /km bei ${hr} bpm.`;
+    summary = `Starker Schwellenreiz (${modeTag}): ${nf2.format(run.distanz_km)} km in ${run.pace_min_km} /km bei ${hr} bpm${structStr ? ` (${structStr})` : ""}.`;
     rec = "Hoher Reiz – 24–48h Abstand zu schwerem Beintraining oder Spiel einplanen.";
   } else {
-    summary = `${nf2.format(run.distanz_km)} km (${modeTag}) in ${run.zeit} (${run.pace_min_km} /km) erfasst.`;
+    summary = `${nf2.format(run.distanz_km)} km (${modeTag}) in ${run.zeit} (${run.pace_min_km} /km)${structStr ? ` · ${structStr}` : ""} erfasst.`;
     rec = "Beim nächsten Lauf Ø-Puls ergänzen für präzise Zonen-Einordnung.";
   }
   run.effect_label = label;
@@ -302,21 +316,36 @@ function getSmartRecommendations() {
     recs.push({
       priority: legsFatigued ? 96 : 90,
       pill: "pill-run-dog", tint: "tint-run-dog",
-      tag: "Top-Vorschlag · Laufen mit Hund",
-      title: `Zone-2 Lauf mit Hund (30 min · ≤ ${z2Max} bpm)`,
+      tag: "Top-Vorschlag · Basis mit Hund",
+      title: `Zone-2 Lauf mit Pico (30 min · ≤ ${z2Max} bpm)`,
       reason: runReason,
-      cta: "Lauf loggen",
+      cta: "Basis-Lauf",
       action: () => openQuickLog("run")
     });
   } else {
     recs.push({
-      priority: 62,
+      priority: legsFatigued ? 55 : 79,
       pill: "pill-run-solo", tint: "tint-run-solo",
-      tag: "Tempo-Option · Ohne Hund",
-      title: "Schwellenlauf solo (25 min · 4:45–5:00 /km)",
-      reason: "Deine Zone-2-Basis sitzt – ein fokussierter Sololauf ohne Pausen pusht dein Schwellentempo für den Spielbetrieb.",
-      cta: "Solo-Lauf",
-      action: () => { openQuickLog("run"); state.draftRun.mit_hund = false; state.draftRun.typ = "Solo-Tempolauf"; renderSheet(); }
+      tag: "Sportplatz · Intervalle (Pico frei)",
+      title: "Sportplatz-Intervalle: 10' Einl. · 6×400m · 10' Ausl.",
+      reason: "Deine Basis sitzt – auf dem abgesperrten Sportplatz kann Pico frei schnüffeln, während du mit 6×400m VO₂max & Fußball-Antritt pushst.",
+      cta: "Intervalle",
+      action: () => openQuickLog("run_interval")
+    });
+  }
+
+  // Sportplatz-Intervall auch als Zweit-Option anbieten, wenn noch nie oder länger nicht gemacht und Beine frisch
+  const lastInterval = [...state.db.runs].filter(r => (r.run_kind || inferRunKind(r)) === "interval").sort((a, b) => b.datum.localeCompare(a.datum))[0];
+  const daysInterval = lastInterval ? daysBetween(today, lastInterval.datum) : 99;
+  if (!legsFatigued && daysRun !== null && daysRun >= 4 && daysInterval >= 10) {
+    recs.push({
+      priority: 82,
+      pill: "pill-run-solo", tint: "tint-run-solo",
+      tag: "VO₂max-Boost · Sportplatz",
+      title: "Sportplatz-Intervalle (Pico frei · 6×400m)",
+      reason: "Einlaufen + 6×400m (90s Trabpause) + Auslaufen – gezielter Temporeiz ohne Leinen-Stopps.",
+      cta: "Intervalle",
+      action: () => openQuickLog("run_interval")
     });
   }
 
@@ -364,6 +393,134 @@ function getSmartRecommendations() {
   }
 
   return recs.sort((a, b) => b.priority - a.priority);
+}
+
+// =========================================================================
+// 6b. ACTION-COACH: KONKRETE ÜBUNGS-ZIELE & MUSKEL-BEREITSCHAFT
+// =========================================================================
+function computeExerciseCoachPlans() {
+  const today = todayISO();
+  const fams = getExerciseFamilies();
+  return fams.map(f => {
+    const entries = f.entries;
+    const latest = entries[entries.length - 1];
+    const prev = entries.length >= 2 ? entries[entries.length - 2] : null;
+    const parsedLatest = (latest.sets_parsed && latest.sets_parsed.length)
+      ? latest.sets_parsed
+      : (latest.saetze || []).map(parseSetString);
+    const daysSince = daysBetween(today, latest.datum);
+    const weights = parsedLatest.map(s => s.weight).filter(w => w > 0);
+    const topWeight = weights.length ? Math.max(...weights) : (latest.maxWeight || 0);
+    const isAdded = parsedLatest.some(s => s.isAdded);
+    const setsAtTop = parsedLatest.filter(s => s.weight === topWeight);
+    const minRepsAtTop = setsAtTop.length ? Math.min(...setsAtTop.map(s => s.reps)) : 0;
+    const allAtTop = parsedLatest.length > 0 && setsAtTop.length === parsedLatest.length;
+    const step = topWeight <= 15 ? 1 : 2.5;
+    const bestWt = [...entries].sort((a, b) => b.maxWeight - a.maxWeight || b.datum.localeCompare(a.datum))[0];
+    const bestVol = [...entries].sort((a, b) => b.volume - a.volume || b.datum.localeCompare(a.datum))[0];
+    const bestE1rm = [...entries].sort((a, b) => b.e1rm - a.e1rm || b.datum.localeCompare(a.datum))[0];
+    const maxRepsEntry = [...entries].sort((a, b) => {
+      const am = Math.max(0, ...(a.saetze || []).map(s => parseSetString(s).reps));
+      const bm = Math.max(0, ...(b.saetze || []).map(s => parseSetString(s).reps));
+      return bm - am;
+    })[0];
+    const maxReps = Math.max(0, ...(maxRepsEntry?.saetze || []).map(s => parseSetString(s).reps));
+
+    let trend = "new";
+    if (prev) {
+      if (latest.e1rm > prev.e1rm * 1.01 || latest.maxWeight > prev.maxWeight || latest.volume > prev.volume * 1.02) trend = "up";
+      else if (latest.e1rm < prev.e1rm * 0.97 && latest.volume < prev.volume * 0.95) trend = "down";
+      else trend = "flat";
+    }
+
+    let status = "add_rep", statusLabel = "+1 Wdh. Ziel", statusPill = "pill-run-solo", priority = 50;
+    let actionTitle = "", actionReason = "", nextDraftSets = [];
+
+    if (topWeight <= 0) {
+      status = "add_rep"; statusLabel = "Bodyweight"; statusPill = "pill-gym"; priority = 40;
+      actionTitle = `Saubere Technik & +1 Wdh. je Satz`;
+      actionReason = `Zuletzt am ${fmtDate(latest.datum)}: ${formatLastSetsCompact(parsedLatest)}.`;
+      nextDraftSets = parsedLatest.map(s => ({ reps: s.reps + 1, weight: s.weight, isAdded: s.isAdded, done: false }));
+    } else if (daysSince > 18) {
+      status = "overdue"; statusLabel = `Vor ${daysSince} Tagen`; statusPill = "pill-run-dog"; priority = 75;
+      actionTitle = `Wiedereinstieg: ${formatLastSetsCompact(parsedLatest)}`;
+      actionReason = `Länger nicht trainiert – erst den letzten Stand sauber bestätigen, dann steigern.`;
+      nextDraftSets = parsedLatest.map(s => ({ reps: s.reps, weight: s.weight, isAdded: s.isAdded, done: false }));
+    } else if (allAtTop && parsedLatest.length >= 2 && minRepsAtTop >= 10) {
+      const nextW = Number((topWeight + step).toFixed(1));
+      status = "ready_up"; statusLabel = `Bereit +${nf1.format(step)} kg`; statusPill = "pill-football"; priority = 95;
+      actionTitle = `Steigern auf ${isAdded ? "+" : ""}${nf1.format(nextW)} kg (${parsedLatest.length}×${Math.min(10, Math.round(minRepsAtTop))})`;
+      actionReason = `Zuletzt ${formatLastSetsCompact(parsedLatest)} stabil absolviert – bereit fürs nächste Gewicht.`;
+      nextDraftSets = parsedLatest.map(s => ({ reps: Math.min(10, Math.round(s.reps)), weight: nextW, isAdded: s.isAdded, done: false }));
+    } else if (!allAtTop && setsAtTop.length >= 2 && minRepsAtTop >= 10) {
+      status = "consolidate"; statusLabel = "Sätze angleichen"; statusPill = "pill-gym"; priority = 84;
+      actionTitle = `Alle ${parsedLatest.length} Sätze auf ${isAdded ? "+" : ""}${nf1.format(topWeight)} kg × 10`;
+      actionReason = `Top-Sätze sitzen bereits – jetzt auch den ersten Satz auf ${nf1.format(topWeight)} kg hochziehen.`;
+      nextDraftSets = parsedLatest.map(s => ({ reps: 10, weight: topWeight, isAdded: s.isAdded, done: false }));
+    } else {
+      const targetR = Math.min(12, Math.round(minRepsAtTop) + 1);
+      status = "add_rep"; statusLabel = "+1 Wdh. Ziel"; statusPill = "pill-run-solo"; priority = 65;
+      actionTitle = `${isAdded ? "+" : ""}${nf1.format(topWeight)} kg festigen → ${targetR} Wdh.`;
+      actionReason = `Erst alle Sätze sauber auf 10 Wdh. bei ${nf1.format(topWeight)} kg bringen, dann +${nf1.format(step)} kg.`;
+      nextDraftSets = parsedLatest.map(s => ({ reps: s.weight === topWeight ? Math.min(12, Math.round(s.reps) + 1) : s.reps, weight: s.weight, isAdded: s.isAdded, done: false }));
+    }
+
+    const meta = inferExerciseMeta(latest.name);
+    return {
+      family: f.family,
+      latestName: latest.name,
+      muscleGroup: meta.muscle_group,
+      sessions: entries.length,
+      entries,
+      latest,
+      latestCompact: formatLastSetsCompact(parsedLatest),
+      daysSince,
+      bestWt,
+      bestVol,
+      bestE1rm,
+      maxReps,
+      trend,
+      sparkValues: entries.map(e => e.e1rm || e.maxWeight || e.volume),
+      status,
+      statusLabel,
+      statusPill,
+      priority,
+      actionTitle,
+      actionReason,
+      nextDraftSets
+    };
+  }).sort((a, b) => b.priority - a.priority || b.sessions - a.sessions);
+}
+
+function computeMuscleReadiness() {
+  const today = todayISO();
+  const scores = { brust: 0, schultern: 0, arme: 0, core: 0, ruecken: 0, unterer_ruecken: 0, beine_front: 0, beine_back: 0, waden: 0 };
+  getUnifiedFeed().forEach(item => {
+    const diff = daysBetween(today, item.datum);
+    if (diff < 0 || diff > 3) return;
+    const decay = diff <= 1 ? 1.0 : diff === 2 ? 0.55 : 0.3;
+    const s = computeSessionMuscleLoads(item.cat, item.raw);
+    Object.keys(scores).forEach(k => { scores[k] = Math.min(1, scores[k] + (s[k] || 0) * decay); });
+  });
+  const groups = Object.entries(MUSCLE_META).map(([key, meta]) => {
+    const load = Number((scores[key] || 0).toFixed(2));
+    const stateId = load <= 0.2 ? "fresh" : load <= 0.55 ? "recovering" : "fatigued";
+    const label = stateId === "fresh" ? "Frisch" : stateId === "recovering" ? "Erholt" : "Vorbelastet";
+    const color = stateId === "fresh" ? "var(--d-football)" : stateId === "recovering" ? "var(--d-gym)" : "var(--d-danger)";
+    return { key, name: meta.label, load, stateId, label, color };
+  });
+  const freshGroups = groups.filter(g => g.stateId === "fresh");
+  const fatiguedGroups = groups.filter(g => g.stateId === "fatigued");
+  const legsTired = fatiguedGroups.some(g => ["beine_front", "beine_back", "waden"].includes(g.key));
+  const upperTired = fatiguedGroups.some(g => ["brust", "ruecken", "schultern"].includes(g.key));
+  const headline = !fatiguedGroups.length
+    ? "Alle Muskelgruppen sind frisch – freies Training (Gym, Sportplatz-Intervalle oder Fußball)."
+    : legsTired && !upperTired
+      ? "Beine sind vorbelastet – heute ideal für Oberkörper/Core im Gym oder lockeren Zone-2-Lauf mit Pico."
+      : upperTired && !legsTired
+        ? "Oberkörper regeneriert – heute optimal für Beine, Sportplatz-Intervalle oder Fußball."
+        : "Ganzkörper-Vorbelastung aus den letzten 72h – Fokus auf lockere Zone-2-Basis oder Mobility.";
+  return { groups, freshGroups, fatiguedGroups, headline };
 }
 
 // =========================================================================
@@ -586,17 +743,26 @@ function getUnifiedFeed() {
   return [
     ...state.db.runs.map(r => {
       const isDog = Boolean(r.mit_hund);
+      const isInterval = (r.run_kind || inferRunKind(r)) === "interval";
+      const structStr = formatRunStructureSummary(r);
       const key = `run-${r.id}`;
       return {
         key, cat: "run", id: r.id, datum: r.datum, title: r.typ,
         headline: `${nf2.format(r.distanz_km)} km`,
-        secondaryMetric: `${r.pace_min_km} /km`,
-        sub: `${r.zeit}${r.puls_avg_bpm ? ` · ${r.puls_avg_bpm} bpm` : ""}${r.hoehenmeter_aufstieg ? ` · +${r.hoehenmeter_aufstieg} hm` : ""}`,
-        effect: r.effect_label || "Lauf",
+        secondaryMetric: isInterval && r.structure?.intervals?.reps
+          ? `${r.structure.intervals.reps}×${r.structure.intervals.work || ""}${r.structure.intervals.pace ? ` @ ${r.structure.intervals.pace}` : ""}`
+          : `${r.pace_min_km} /km`,
+        sub: `${structStr ? `${structStr} · ` : ""}${r.zeit}${r.puls_avg_bpm ? ` · ${r.puls_avg_bpm} bpm` : ""}${r.hoehenmeter_aufstieg ? ` · +${r.hoehenmeter_aufstieg} hm` : ""}`,
+        effect: r.effect_label || getRunKindLabel(r.run_kind || inferRunKind(r)),
         note: r.notiz,
         pill: isDog ? "pill-run-dog" : "pill-run-solo",
         accent: isDog ? "var(--d-run-dog)" : "var(--d-run-solo)",
         isDogRun: isDog,
+        isIntervalRun: isInterval,
+        isPicoFree: Boolean(r.pico_free),
+        runKindLabel: getRunKindLabel(r.run_kind || inferRunKind(r)),
+        surfaceLabel: getRunSurfaceLabel(r.surface || inferRunSurface(r)),
+        structureSummary: structStr,
         isFootball: false,
         prs: prInfo.prsBySession.get(key) || [],
         muscles: computeSessionMuscleLoads("run", r),
@@ -676,7 +842,7 @@ function getExerciseFamilies() {
   [...state.db.gymWorkouts].sort((a, b) => a.datum.localeCompare(b.datum)).forEach(g => g.uebungen.forEach(u => {
     if (u.entry_type !== "strength") return;
     if (!map.has(u.family)) map.set(u.family, []);
-    map.get(u.family).push({ datum: g.datum, fokus: g.fokus, name: u.name, saetze: u.saetze, volume: u.volume_kg, maxWeight: u.max_weight_kg, e1rm: u.e1rm_kg });
+    map.get(u.family).push({ datum: g.datum, fokus: g.fokus, name: u.name, saetze: u.saetze, sets_parsed: u.sets_parsed, volume: u.volume_kg, maxWeight: u.max_weight_kg, e1rm: u.e1rm_kg });
   }));
   return Array.from(map.entries()).map(([family, entries]) => ({ family, entries })).sort((a, b) => b.entries.length - a.entries.length || a.family.localeCompare(b.family));
 }

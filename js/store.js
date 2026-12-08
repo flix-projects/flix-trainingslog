@@ -290,13 +290,21 @@ const state = {
   feedFilter: "all", // "all" | "run" | "gym" | "football" | "other"
   showAllFeed: false,
   expandedSessionKey: null,
+  expandedPrFamily: null,
+  showCoachFeed: false,
   coachFilter: "all",
   catalogSearch: "",
 
   // Fast-Log Sheet State
   sheetMode: "picker", // "picker" | "run" | "gym" | "cindy" | "football_training" | "football_match" | "other"
   editing: null,
-  draftRun: { datum: todayISO(), mit_hund: true, typ: "Lauf mit Hund", distanz_km: "5.00", zeit: "29:30", pace_min_km: "5:54", puls_avg_bpm: "", hoehenmeter_aufstieg: "", notiz: "" },
+  draftRun: {
+    datum: todayISO(), mit_hund: true, pico_free: false, typ: "Lauf mit Hund",
+    run_kind: "basis", surface: "road",
+    distanz_km: "5.00", zeit: "29:30", pace_min_km: "5:54",
+    puls_avg_bpm: "", hoehenmeter_aufstieg: "", vo2max: "", notiz: "",
+    showStructure: false, warmup: "", interval_reps: "", interval_work: "", interval_pace: "", interval_rest: "", cooldown: ""
+  },
   draftGym: { datum: todayISO(), fokus: "Oberkörper & Rücken", notiz: "", exercises: [] },
   restTimer: { remaining: 0, endAt: 0, intervalId: null },
   cindyLive: { datum: todayISO(), rounds: 0, scaling: "Klimmzüge mit Band", rpe: 8, notiz: "", secondsLeft: 1200, endAt: 0, running: false, intervalId: null },
@@ -310,7 +318,7 @@ function applyStyleProfile(profile) {
   state.styleProfile = profile === "athletic-light" ? "athletic-light" : "editorial-dark";
   document.body.setAttribute("data-style", state.styleProfile);
   const tc = document.getElementById("meta-theme-color");
-  if (tc) tc.setAttribute("content", state.styleProfile === "athletic-light" ? "#F6F5F2" : "#0F1115");
+  if (tc) tc.setAttribute("content", state.styleProfile === "athletic-light" ? "#F6F5F2" : "#13151B");
   try { localStorage.setItem(STYLE_KEY, state.styleProfile); } catch (_) {}
   const dBtn = document.getElementById("btn-style-dark");
   const lBtn = document.getElementById("btn-style-light");
@@ -367,8 +375,66 @@ function ensureTrainingTypeInCatalog(name, overrides = {}) {
 function inferMitHund(raw) {
   if (typeof raw.mit_hund === "boolean") return raw.mit_hund;
   const t = String(raw.typ || "").toLowerCase();
+  if (raw.pico_free || t.includes("sportplatz") || t.includes("intervall")) return false;
   if (t.includes("pico") || t.includes("hund")) return true;
   if (t.includes("laufband") || t.includes("solo") || t.includes("ohne hund")) return false;
+  return true;
+}
+
+function inferRunKind(raw) {
+  if (raw.run_kind) return raw.run_kind;
+  const txt = `${raw.typ || ""} ${raw.notiz || ""}`.toLowerCase();
+  if (txt.includes("intervall") || txt.includes("sportplatz") || txt.includes("bahn") || txt.includes("sprint") || raw.structure?.intervals?.reps) return "interval";
+  if (txt.includes("tempo") || txt.includes("schwelle") || (raw.puls_avg_bpm && Number(raw.puls_avg_bpm) >= 147)) return "tempo";
+  if (txt.includes("regen") || txt.includes("locker") || txt.includes("auslaufen")) return "recovery";
+  if ((Number(raw.distanz_km) || 0) >= 10 || txt.includes("long")) return "long";
+  return "basis";
+}
+
+function inferRunSurface(raw) {
+  if (raw.surface) return raw.surface;
+  const txt = `${raw.typ || ""} ${raw.notiz || ""}`.toLowerCase();
+  if (txt.includes("laufband")) return "treadmill";
+  if (txt.includes("sportplatz") || txt.includes("bahn") || txt.includes("stadion")) return "track";
+  if (txt.includes("trail") || txt.includes("wald") || (Number(raw.hoehenmeter_aufstieg) || 0) >= 80) return "trail";
+  return "road";
+}
+
+function getRunKindLabel(id) {
+  return (typeof RUN_KINDS !== "undefined" ? RUN_KINDS.find(k => k.id === id)?.label : null) || "Basis / Zone 2";
+}
+
+function getRunSurfaceLabel(id) {
+  return (typeof RUN_SURFACES !== "undefined" ? RUN_SURFACES.find(s => s.id === id)?.label : null) || "Straße / Wald";
+}
+
+function formatRunStructureSummary(run) {
+  const st = run?.structure;
+  if (!st) return "";
+  const parts = [];
+  if (st.warmup) parts.push(`Einl. ${st.warmup}`);
+  if (st.intervals && (st.intervals.reps || st.intervals.work)) {
+    const iv = st.intervals;
+    const core = `${iv.reps ? `${iv.reps}×` : ""}${iv.work || ""}`.trim();
+    const pace = iv.pace ? ` @ ${iv.pace}` : "";
+    const rest = iv.rest ? ` (${iv.rest})` : "";
+    if (core) parts.push(`${core}${pace}${rest}`);
+  }
+  if (st.cooldown) parts.push(`Ausl. ${st.cooldown}`);
+  return parts.join(" · ");
+}
+
+function recordVo2Max(value, datum = todayISO()) {
+  const num = Number(value);
+  if (!num || Number.isNaN(num) || num < 20 || num > 95) return false;
+  if (!Array.isArray(state.db.profile.vo2max_history)) state.db.profile.vo2max_history = [];
+  const d = String(datum || todayISO()).slice(0, 10);
+  const existing = state.db.profile.vo2max_history.find(h => h.datum === d);
+  if (existing) existing.value = num;
+  else state.db.profile.vo2max_history.push({ datum: d, value: num });
+  state.db.profile.vo2max_history.sort((a, b) => a.datum.localeCompare(b.datum));
+  const latest = state.db.profile.vo2max_history[state.db.profile.vo2max_history.length - 1];
+  state.db.profile.garmin_vo2max = latest ? latest.value : num;
   return true;
 }
 
@@ -380,10 +446,34 @@ function normalizeRunRecord(raw, id = uid()) {
   if (!paceSec && dist > 0) paceSec = zeitSec / dist;
   const paceStr = raw.pace_min_km && String(raw.pace_min_km).trim() ? String(raw.pace_min_km).trim() : fmtPace(paceSec);
   const mitHund = inferMitHund(raw);
-  const typ = String(raw.typ || (mitHund ? "Lauf mit Hund" : "Solo-Lauf")).trim();
+  const runKind = inferRunKind(raw);
+  const surface = inferRunSurface(raw);
+  const picoFree = Boolean(raw.pico_free);
+  const typ = String(raw.typ || (runKind === "interval" ? "Sportplatz-Intervalle" : mitHund ? "Lauf mit Hund" : "Solo-Lauf")).trim();
   ensureTrainingTypeInCatalog(typ, { category: "running", tracks_distance: true, is_custom: false });
+
+  let structure = null;
+  if (raw.structure && typeof raw.structure === "object") {
+    const wu = String(raw.structure.warmup || "").trim();
+    const cd = String(raw.structure.cooldown || "").trim();
+    const ivRaw = raw.structure.intervals || {};
+    const ivReps = ivRaw.reps !== "" && ivRaw.reps != null ? Number(ivRaw.reps) : null;
+    const ivWork = String(ivRaw.work || "").trim();
+    const ivPace = String(ivRaw.pace || "").trim();
+    const ivRest = String(ivRaw.rest || "").trim();
+    const hasIv = Boolean(ivReps || ivWork || ivPace || ivRest);
+    if (wu || cd || hasIv) {
+      structure = {
+        warmup: wu,
+        intervals: hasIv ? { reps: ivReps, work: ivWork, pace: ivPace, rest: ivRest } : null,
+        cooldown: cd
+      };
+    }
+  }
+
   return {
     id, datum: String(raw.datum), typ, mit_hund: mitHund,
+    run_kind: runKind, surface, pico_free: picoFree, structure,
     distanz_km: Number(dist.toFixed(2)), zeit, zeit_sec: zeitSec,
     pace_min_km: paceStr, pace_sec: Number((paceSec || 0).toFixed(2)),
     puls_avg_bpm: raw.puls_avg_bpm !== null && raw.puls_avg_bpm !== undefined && raw.puls_avg_bpm !== "" ? Number(raw.puls_avg_bpm) : null,
@@ -480,9 +570,20 @@ function migrateExistingData(runAnalyzer = false) {
   if (!state.db.profile.club_name) { state.db.profile.club_name = DEFAULT_CLUB_NAME; changed = true; }
   if (state.db.profile.weekly_km_goal === undefined || state.db.profile.weekly_km_goal === null) { state.db.profile.weekly_km_goal = 15; changed = true; }
   if (state.db.profile.weekly_gym_goal === undefined || state.db.profile.weekly_gym_goal === null) { state.db.profile.weekly_gym_goal = 2; changed = true; }
-  // Ensure mit_hund is set on all runs
+  if (!Array.isArray(state.db.profile.vo2max_history) || state.db.profile.vo2max_history.length === 0) {
+    state.db.profile.vo2max_history = [];
+    state.db.runs.forEach(r => { if (r.vo2max) recordVo2Max(r.vo2max, r.datum); });
+    if (state.db.profile.garmin_vo2max && !state.db.profile.vo2max_history.length) {
+      const refDate = [...state.db.runs].sort((a, b) => b.datum.localeCompare(a.datum))[0]?.datum || todayISO();
+      recordVo2Max(state.db.profile.garmin_vo2max, refDate);
+    }
+    if (state.db.profile.vo2max_history.length) changed = true;
+  }
+  // Ensure mit_hund, run_kind & surface are set on all runs
   state.db.runs.forEach(r => {
     if (typeof r.mit_hund !== "boolean") { r.mit_hund = inferMitHund(r); changed = true; }
+    if (!r.run_kind) { r.run_kind = inferRunKind(r); changed = true; }
+    if (!r.surface) { r.surface = inferRunSurface(r); changed = true; }
   });
   // Ensure Cindy rotation & standard exercise/ergometer catalog exist
   if (!state.db.trainingTypes.some(t => t.name.toLowerCase().includes("cindy"))) {

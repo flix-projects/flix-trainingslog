@@ -3,7 +3,14 @@
 // =========================================================================
 function updateChrome() {
   const p = state.db.profile || {};
-  document.getElementById("hdr-vo2").textContent = `VO₂max ${p.garmin_vo2max || "–"}`;
+  const hist = Array.isArray(p.vo2max_history) ? p.vo2max_history : [];
+  let trendHtml = "";
+  if (hist.length >= 2) {
+    const diff = hist[hist.length - 1].value - hist[hist.length - 2].value;
+    if (diff > 0) trendHtml = ` <span style="color:var(--d-football);">▲</span>`;
+    else if (diff < 0) trendHtml = ` <span style="color:var(--d-run-dog);">▼</span>`;
+  }
+  document.getElementById("hdr-vo2").innerHTML = `VO₂max ${p.garmin_vo2max || "–"}${trendHtml} <span style="opacity:0.65;">✎</span>`;
   const unread = state.db.insights.filter(i => !i.is_read).length;
   ["desk-unread", "mob-unread"].forEach(id => {
     const el = document.getElementById(id);
@@ -103,7 +110,7 @@ function renderToday(root) {
             <span class="font-semibold">${nf1.format(weekly.km)} / ${nf1.format(weekly.kmGoal)} km (${weekly.kmPct}%)</span>
           </div>
           <div class="h-2 w-full rounded-full overflow-hidden" style="background:var(--ui-subtle);">
-            <div class="h-full rounded-full transition" style="width:${weekly.kmPct}%; background:var(--d-run-dog);"></div>
+            <div class="h-full rounded-full transition glow-run-dog" style="width:${weekly.kmPct}%; background:var(--d-run-dog);"></div>
           </div>
         </div>
         <div class="space-y-1">
@@ -112,7 +119,7 @@ function renderToday(root) {
             <span class="font-semibold">${weekly.gymCount} / ${weekly.gymGoal} Einheiten (${weekly.gymPct}%)</span>
           </div>
           <div class="h-2 w-full rounded-full overflow-hidden" style="background:var(--ui-subtle);">
-            <div class="h-full rounded-full transition" style="width:${weekly.gymPct}%; background:var(--d-gym);"></div>
+            <div class="h-full rounded-full transition glow-gym" style="width:${weekly.gymPct}%; background:var(--d-gym);"></div>
           </div>
         </div>
       </div>
@@ -236,8 +243,9 @@ function renderToday(root) {
                     ${item.cat === "run" ? `
                       <span class="${item.pill} inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold">
                         ${item.isDogRun ? iconDog("w-3.5 h-3.5") : iconRunner("w-3.5 h-3.5")}
-                        <span>${item.isDogRun ? "Mit Hund" : "Ohne Hund"}</span>
+                        <span>${item.isPicoFree ? "Sportplatz · Pico frei" : item.isDogRun ? "Mit Hund" : "Ohne Hund"}</span>
                       </span>
+                      ${item.isIntervalRun ? `<span class="pill-run-solo px-2 py-0.5 rounded-full text-xs font-semibold">Intervalle</span>` : ""}
                     ` : item.isMatch ? `
                       <span class="pill-club px-2 py-0.5 rounded-full text-xs font-semibold">Spiel</span>
                     ` : item.isFTraining ? `
@@ -318,6 +326,22 @@ function renderToday(root) {
                         <div class="ui-card p-2.5"><div style="color:var(--ui-muted);">Einsatz</div><div class="font-semibold mt-0.5">${item.raw.minutes_played ?? 0} min · ${item.raw.goals || 0}T / ${item.raw.assists || 0}A</div></div>
                         <div class="ui-card p-2.5"><div style="color:var(--ui-muted);">Einsch. Gegner</div><div class="font-semibold mt-0.5">${esc(item.raw.opponent_rating || "–")}</div></div>
                         <div class="ui-card p-2.5"><div style="color:var(--ui-muted);">Eigene Leistung</div><div class="font-semibold mt-0.5">${esc(item.raw.own_rating || "–")}</div></div>
+                      </div>
+                      ${item.note ? `<div style="color:var(--ui-muted);">Notiz: ${esc(item.note)}</div>` : ""}
+                    </div>
+                  ` : item.cat === "run" ? `
+                    <div class="space-y-2">
+                      ${item.raw.structure ? `
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 tabular-nums">
+                          ${item.raw.structure.warmup ? `<div class="ui-card p-2.5"><div style="color:var(--ui-muted);">Einlaufen</div><div class="font-semibold mt-0.5">${esc(item.raw.structure.warmup)}</div></div>` : ""}
+                          ${item.raw.structure.intervals ? `<div class="ui-card p-2.5" style="border-color:color-mix(in srgb, var(--d-run-solo) 45%, var(--ui-border));"><div style="color:var(--d-run-solo);" class="font-semibold">Intervalle</div><div class="font-bold mt-0.5">${esc(`${item.raw.structure.intervals.reps || ""}×${item.raw.structure.intervals.work || ""}${item.raw.structure.intervals.pace ? ` @ ${item.raw.structure.intervals.pace}` : ""}`)}</div>${item.raw.structure.intervals.rest ? `<div style="color:var(--ui-muted);">Pause: ${esc(item.raw.structure.intervals.rest)}</div>` : ""}</div>` : ""}
+                          ${item.raw.structure.cooldown ? `<div class="ui-card p-2.5"><div style="color:var(--ui-muted);">Auslaufen</div><div class="font-semibold mt-0.5">${esc(item.raw.structure.cooldown)}</div></div>` : ""}
+                        </div>
+                      ` : ""}
+                      <div class="flex flex-wrap gap-2" style="color:var(--ui-muted);">
+                        <span>Art: <strong style="color:var(--ui-text);">${esc(item.runKindLabel)}</strong></span>
+                        <span>· Ort: <strong style="color:var(--ui-text);">${esc(item.surfaceLabel)}</strong></span>
+                        ${item.raw.vo2max ? `<span>· Garmin VO₂max: <strong style="color:var(--d-run-solo);">${item.raw.vo2max}</strong></span>` : ""}
                       </div>
                       ${item.note ? `<div style="color:var(--ui-muted);">Notiz: ${esc(item.note)}</div>` : ""}
                     </div>
@@ -459,10 +483,13 @@ function renderProgress(root) {
           `}
         </section>
 
-        <!-- Gym & Homeworkout PRs -->
+        <!-- Gym & Homeworkout PRs (Interaktiv mit Ziel & Historie) -->
         <section class="ui-card p-4 sm:p-5 space-y-3">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-bold">Gym &amp; Homeworkout Bestwerte</h2>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold">Gym &amp; Homeworkout Bestwerte</h2>
+              <p class="text-xs" style="color:var(--ui-muted);">Tippe auf eine Übung für Satz-Historie, Zielgewicht &amp; Gym-Start</p>
+            </div>
             <span class="pill-gym px-2.5 py-0.5 rounded-full text-xs font-semibold">${pr.gym.exercisePrs.length} Übungen</span>
           </div>
           ${pr.gym.bestCindy ? `
@@ -475,20 +502,67 @@ function renderProgress(root) {
               <button type="button" id="btn-pr-cindy" class="btn-secondary px-3 py-1.5 text-xs cursor-pointer">Neue Runde</button>
             </div>
           ` : ""}
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 tabular-nums">
-            ${pr.gym.exercisePrs.map(ex => `
-              <div class="ui-subtle rounded-xl p-3 flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="text-xs font-bold truncate">${esc(ex.family)}</div>
-                  <div class="text-xs mt-0.5" style="color:var(--ui-muted);">Bestes Vol.: ${nfInt.format(ex.bestVol.volume)} kg · Max Wdh.: ${ex.bestReps.maxReps}×</div>
-                </div>
-                <div class="text-right shrink-0">
-                  <div class="text-base font-bold" style="color:var(--d-gym);">${nf1.format(ex.bestWt.maxWeight)} kg</div>
-                  <div class="text-xs" style="color:var(--ui-muted);">${fmtShortDate(ex.bestWt.datum)}</div>
-                </div>
+          ${(() => {
+            const plans = computeExerciseCoachPlans();
+            if (!plans.length) return `<div class="ui-subtle rounded-xl p-4 text-xs text-center" style="color:var(--ui-muted);">Noch keine Kraftübungen erfasst.</div>`;
+            return `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 tabular-nums">
+                ${plans.map(pl => {
+                  const isOpen = state.expandedPrFamily === pl.family;
+                  const spark = buildSparklineSvg(pl.sparkValues, "var(--d-gym)", false);
+                  return `
+                    <div class="ui-subtle rounded-xl overflow-hidden transition ${isOpen ? "sm:col-span-2" : ""}" style="${isOpen ? "border-color:color-mix(in srgb, var(--d-gym) 50%, var(--ui-border)); box-shadow:var(--glow-gym);" : ""}">
+                      <button type="button" data-pr-fam="${esc(pl.family)}" class="w-full text-left p-3 flex items-center justify-between gap-2.5 cursor-pointer">
+                        <div class="min-w-0 space-y-1">
+                          <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="text-xs font-bold truncate">${esc(pl.family)}</span>
+                            <span class="${pl.statusPill} px-2 py-0.5 rounded-full text-xs font-semibold">${esc(pl.statusLabel)}</span>
+                          </div>
+                          <div class="text-xs truncate" style="color:var(--ui-muted);">
+                            Zuletzt (${fmtShortDate(pl.latest.datum)}): <strong style="color:var(--ui-text);">${esc(pl.latestCompact)}</strong>
+                          </div>
+                          <div class="text-xs truncate" style="color:var(--d-gym);">
+                            Ziel: ${esc(pl.actionTitle)}
+                          </div>
+                        </div>
+                        <div class="flex flex-col items-end gap-1 shrink-0">
+                          <div class="text-base font-bold" style="color:var(--d-gym);">${nf1.format(pl.bestWt.maxWeight)} kg</div>
+                          ${spark || `<div class="text-xs" style="color:var(--ui-muted);">e1RM ${nf1.format(pl.bestE1rm.e1rm)} kg</div>`}
+                        </div>
+                      </button>
+                      ${isOpen ? `
+                        <div class="px-3.5 pb-3.5 pt-2.5 space-y-3 text-xs" style="background:var(--ui-card); border-top:1px solid var(--ui-border);">
+                          <div class="grid grid-cols-3 gap-2 text-center">
+                            <div class="ui-subtle rounded-lg p-2"><div style="color:var(--ui-muted);">Bestes kg</div><div class="font-bold mt-0.5">${nf1.format(pl.bestWt.maxWeight)} kg</div></div>
+                            <div class="ui-subtle rounded-lg p-2"><div style="color:var(--ui-muted);">Bestes Vol.</div><div class="font-bold mt-0.5">${nfInt.format(pl.bestVol.volume)} kg</div></div>
+                            <div class="ui-subtle rounded-lg p-2"><div style="color:var(--ui-muted);">Bestes 1RM</div><div class="font-bold mt-0.5">${nf1.format(pl.bestE1rm.e1rm)} kg</div></div>
+                          </div>
+                          <div class="ui-subtle rounded-xl p-2.5 space-y-1">
+                            <div class="font-semibold" style="color:var(--d-gym);">Coach-Plan fürs nächste Mal</div>
+                            <div>${esc(pl.actionTitle)}</div>
+                            <div style="color:var(--ui-muted);">${esc(pl.actionReason)}</div>
+                          </div>
+                          <div class="space-y-1">
+                            <div class="font-semibold" style="color:var(--ui-muted);">Letzte Einheiten (${pl.sessions})</div>
+                            ${[...pl.entries].reverse().slice(0, 5).map(e => `
+                              <div class="flex flex-wrap items-center justify-between gap-2 py-1" style="border-bottom:1px solid var(--ui-border);">
+                                <span class="font-medium">${fmtDate(e.datum)}</span>
+                                <span style="color:var(--ui-muted);">${esc((e.saetze || []).join(" · "))}</span>
+                              </div>
+                            `).join("")}
+                          </div>
+                          <div class="flex flex-wrap justify-end gap-2 pt-1">
+                            <button type="button" data-pr-chart="${esc(pl.family)}" class="btn-secondary px-3 py-1.5 text-xs cursor-pointer">Overload-Chart →</button>
+                            <button type="button" data-pr-start="${esc(pl.family)}" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer glow-gym" style="background:var(--d-gym); color:var(--d-gym-fg);">Mit Ziel im Gym starten</button>
+                          </div>
+                        </div>
+                      ` : ""}
+                    </div>
+                  `;
+                }).join("")}
               </div>
-            `).join("")}
-          </div>
+            `;
+          })()}
         </section>
       </div>
     ` : state.progressView === "heatmap" ? `
@@ -560,9 +634,27 @@ function renderProgress(root) {
         <div id="prog-run-chart" class="w-full min-w-0"></div>
         <div class="flex flex-wrap gap-4 pt-2 text-xs" style="border-top:1px solid var(--ui-border); color:var(--ui-muted);">
           <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full" style="background:var(--d-run-dog);"></span>Mit Hund</span>
-          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full" style="background:var(--d-run-solo);"></span>Ohne Hund</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full" style="background:var(--d-run-solo);"></span>Ohne Hund / Sportplatz</span>
           <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full" style="background:var(--d-gym);"></span>Ø Puls (bpm)</span>
         </div>
+      </section>
+
+      <!-- VO2max Verlauf -->
+      <section class="ui-card p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold">Garmin VO₂max Verlauf</h2>
+            <p class="text-xs" style="color:var(--ui-muted);">Aktuell: <strong style="color:var(--d-run-solo);">${state.db.profile?.garmin_vo2max || "–"}</strong></p>
+          </div>
+          <button type="button" id="btn-prog-vo2-edit" class="btn-secondary px-3 py-1.5 text-xs cursor-pointer">VO₂max aktualisieren</button>
+        </div>
+        ${(state.db.profile?.vo2max_history || []).length ? `
+          <div class="flex flex-wrap gap-1.5 tabular-nums text-xs">
+            ${[...state.db.profile.vo2max_history].reverse().slice(0, 8).map(h => `
+              <span class="ui-subtle px-2.5 py-1 rounded-lg"><strong>${h.value}</strong> <span style="color:var(--ui-muted);">· ${fmtShortDate(h.datum)}</span></span>
+            `).join("")}
+          </div>
+        ` : `<div class="text-xs" style="color:var(--ui-muted);">Noch kein Verlauf – tippe oben auf VO₂max, um deinen aktuellen Uhr-Wert zu speichern.</div>`}
       </section>
     `}
   `;
@@ -573,6 +665,22 @@ function renderProgress(root) {
   root.querySelectorAll("[data-fam]").forEach(b => b.addEventListener("click", () => { state.selectedFamily = b.dataset.fam; render(); }));
   root.querySelectorAll("[data-rdf]").forEach(b => b.addEventListener("click", () => { state.runDogFilter = b.dataset.rdf; render(); }));
   root.querySelectorAll("[data-rcm]").forEach(b => b.addEventListener("click", () => { state.runChartMode = b.dataset.rcm; render(); }));
+  root.querySelectorAll("[data-pr-fam]").forEach(b => b.addEventListener("click", () => {
+    state.expandedPrFamily = state.expandedPrFamily === b.dataset.prFam ? null : b.dataset.prFam;
+    render();
+  }));
+  root.querySelectorAll("[data-pr-chart]").forEach(b => b.addEventListener("click", () => {
+    state.selectedFamily = b.dataset.prChart;
+    state.progressView = "overload";
+    render();
+  }));
+  root.querySelectorAll("[data-pr-start]").forEach(b => b.addEventListener("click", () => {
+    const plan = computeExerciseCoachPlans().find(p => p.family === b.dataset.prStart);
+    if (!plan) return;
+    openQuickLog("gym", null, null, [{ name: plan.latestName, kind: "strength", saetze: plan.nextDraftSets.map(s => ({ ...s })) }]);
+  }));
+  const vo2EditBtn = document.getElementById("btn-prog-vo2-edit");
+  if (vo2EditBtn) vo2EditBtn.addEventListener("click", openVo2Modal);
   const bm = document.getElementById("btn-pr-log-match"); if (bm) bm.addEventListener("click", () => openQuickLog("football_match"));
   const bc = document.getElementById("btn-pr-cindy"); if (bc) bc.addEventListener("click", () => openQuickLog("cindy"));
 
@@ -582,46 +690,81 @@ function renderProgress(root) {
 }
 
 // -------------------------------------------------------------------------
-// TAB 3: COACH & UPDATES
+// TAB 3: AKTIONS-COACH, ÜBUNGS-ZIELE & UPDATES
 // -------------------------------------------------------------------------
 function renderCoach(root) {
   const unread = state.db.insights.filter(i => !i.is_read).length;
   const items = state.db.insights.filter(i => state.coachFilter === "unread" ? !i.is_read : true);
   const p = state.db.profile;
+  const plans = computeExerciseCoachPlans();
+  const readiness = computeMuscleReadiness();
 
   root.innerHTML = `
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <div class="flex gap-1.5 text-xs">
-        <button type="button" data-cf="all" class="px-3 py-1.5 rounded-full border cursor-pointer" style="${state.coachFilter === "all" ? "background:var(--d-action); color:var(--d-action-fg); border-color:transparent; font-weight:600;" : "background:var(--ui-card); color:var(--ui-muted); border-color:var(--ui-border);"}">Alle (${state.db.insights.length})</button>
-        <button type="button" data-cf="unread" class="px-3 py-1.5 rounded-full border cursor-pointer" style="${state.coachFilter === "unread" ? "background:var(--d-action); color:var(--d-action-fg); border-color:transparent; font-weight:600;" : "background:var(--ui-card); color:var(--ui-muted); border-color:var(--ui-border);"}">Ungelesen (${unread})</button>
+    <!-- 1. KONKRETE ÜBUNGS-EMPFEHLUNGEN FÜRS NÄCHSTE GYM -->
+    <section class="ui-card p-4 sm:p-5 space-y-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold">Dein nächstes Gym · Konkrete Zielgewichte</h2>
+          <p class="text-xs" style="color:var(--ui-muted);">Direkt aus deinen letzten Sätzen berechnet – mit 1 Tap ins Live-Workout übernehmen</p>
+        </div>
+        <span class="pill-gym px-2.5 py-0.5 rounded-full text-xs font-semibold">${plans.length} Übungen</span>
       </div>
-      ${unread ? `<button type="button" id="btn-mark-all" class="btn-secondary px-3 py-1.5 text-xs cursor-pointer">Alle gelesen</button>` : ""}
-    </div>
-
-    <section class="space-y-3">
-      ${items.map(ins => {
-        const pill = ins.source_type === "run" ? "pill-run-dog" : ins.source_type === "gym" ? "pill-gym" : "pill-football";
-        return `
-          <article class="ui-card p-4 space-y-2.5" style="${ins.is_read ? "" : "border-color:var(--d-gym);"}">
-            <div class="flex items-center justify-between gap-2">
-              <span class="${pill} px-2.5 py-0.5 rounded-full text-xs font-semibold">${esc(ins.effect_badge)}</span>
-              <div class="flex items-center gap-2 text-xs" style="color:var(--ui-muted);">
-                <span class="tabular-nums">${fmtRelativeDay(ins.event_date)}</span>
-                ${!ins.is_read ? `<button type="button" data-rid="${ins.id}" class="btn-read font-bold cursor-pointer" style="color:var(--d-club-blue);">✓</button>` : ""}
+      ${plans.length ? `
+        <div class="space-y-2.5 tabular-nums">
+          ${plans.map(pl => `
+            <div class="ui-subtle rounded-xl p-3 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <span class="text-xs font-bold truncate">${esc(pl.family)}</span>
+                  <span class="${pl.statusPill} px-2 py-0.5 rounded-full text-xs font-semibold">${esc(pl.statusLabel)}</span>
+                  <span class="text-xs" style="color:var(--ui-muted);">· ${esc(pl.muscleGroup)}</span>
+                </div>
+                <span class="text-xs" style="color:var(--ui-muted);">Zuletzt ${fmtRelativeDay(pl.latest.datum)}</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                <div style="color:var(--ui-muted);">Letztes Mal: <strong style="color:var(--ui-text);">${esc(pl.latestCompact)}</strong></div>
+                <div style="color:var(--d-gym);"><strong>Nächstes Ziel:</strong> ${esc(pl.actionTitle)}</div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5" style="border-top:1px solid var(--ui-border);">
+                <span class="text-xs" style="color:var(--ui-muted);">${esc(pl.actionReason)}</span>
+                <div class="flex gap-1.5 shrink-0">
+                  <button type="button" data-coach-chart="${esc(pl.family)}" class="btn-secondary px-2.5 py-1 text-xs cursor-pointer">Verlauf</button>
+                  <button type="button" data-coach-start="${esc(pl.family)}" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer" style="background:var(--d-gym); color:var(--d-gym-fg);">Mit Ziel starten</button>
+                </div>
               </div>
             </div>
-            <h3 class="text-sm font-bold">${esc(ins.title)}</h3>
-            <p class="text-xs leading-relaxed">${esc(ins.summary)}</p>
-            <div class="ui-subtle p-3 rounded-xl text-xs" style="color:var(--ui-muted);">
-              <strong style="color:var(--ui-text);">Nächster Schritt:</strong> ${esc(ins.recommendation)}
-            </div>
-          </article>
-        `;
-      }).join("")}
+          `).join("")}
+        </div>
+      ` : `
+        <div class="ui-subtle rounded-xl p-4 text-xs text-center" style="color:var(--ui-muted);">Sobald du dein erstes Gym-Workout erfasst hast, berechnet der Coach hier konkrete Zielgewichte je Übung.</div>
+      `}
     </section>
 
+    <!-- 2. MUSKEL-BEREITSCHAFT (72h READINESS) -->
+    <section class="ui-card p-4 sm:p-5 space-y-3">
+      <div>
+        <h2 class="text-sm font-bold">Muskel-Bereitschaft (letzte 72h)</h2>
+        <p class="text-xs mt-0.5 leading-relaxed" style="color:var(--ui-muted);">${esc(readiness.headline)}</p>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+        ${readiness.groups.map(g => `
+          <div class="ui-subtle rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+            <span class="truncate font-medium">${esc(g.name.split(" (")[0])}</span>
+            <span class="inline-flex items-center gap-1 font-semibold shrink-0" style="color:${g.color};">
+              <span class="w-2 h-2 rounded-full" style="background:${g.color};"></span>
+              ${esc(g.label)}
+            </span>
+          </div>
+        `).join("")}
+      </div>
+    </section>
+
+    <!-- 3. COACH-RICHTWERTE & WOCHENZIELE -->
     <section class="ui-card p-4 space-y-3">
-      <h2 class="text-sm font-bold">Coach-Richtwerte &amp; Wochenziele</h2>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-bold">Coach-Richtwerte &amp; Wochenziele</h2>
+        <button type="button" id="btn-coach-vo2-modal" class="text-xs font-semibold hover:underline cursor-pointer" style="color:var(--d-run-solo);">VO₂max-Verlauf (${(p.vo2max_history || []).length}) →</button>
+      </div>
       <form id="form-zones" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 items-end">
         <div><label class="block text-xs mb-1" style="color:var(--ui-muted);">Zone 2 max</label><input name="hr_zone2_max" type="number" value="${p.hr_zone2_max || 138}" class="field-input tabular-nums text-xs" /></div>
         <div><label class="block text-xs mb-1" style="color:var(--ui-muted);">Schwelle ab</label><input name="hr_threshold_min" type="number" value="${p.hr_threshold_min || 147}" class="field-input tabular-nums text-xs" /></div>
@@ -631,8 +774,59 @@ function renderCoach(root) {
         <div class="col-span-2 sm:col-span-5 flex justify-end"><button type="submit" class="btn-action px-4 py-2 text-xs cursor-pointer">Speichern</button></div>
       </form>
     </section>
+
+    <!-- 4. EINHEITEN-FEEDBACK PROTOKOLL (Einklappbar) -->
+    <section class="ui-card p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button type="button" id="btn-toggle-coach-feed" class="text-sm font-bold flex items-center gap-2 cursor-pointer">
+          <span>Einheiten-Feedback (${state.db.insights.length}${unread ? ` · ${unread} neu` : ""})</span>
+          <span class="text-xs" style="color:var(--ui-muted);">${state.showCoachFeed || unread > 0 ? "▲" : "▼"}</span>
+        </button>
+        ${unread ? `<button type="button" id="btn-mark-all" class="btn-secondary px-3 py-1.5 text-xs cursor-pointer">Alle gelesen</button>` : ""}
+      </div>
+      ${(state.showCoachFeed || unread > 0) ? `
+        <div class="flex gap-1.5 text-xs">
+          <button type="button" data-cf="all" class="px-3 py-1 rounded-full border cursor-pointer" style="${state.coachFilter === "all" ? "background:var(--d-action); color:var(--d-action-fg); border-color:transparent; font-weight:600;" : "background:var(--ui-subtle); color:var(--ui-muted); border-color:var(--ui-border);"}">Alle (${state.db.insights.length})</button>
+          <button type="button" data-cf="unread" class="px-3 py-1 rounded-full border cursor-pointer" style="${state.coachFilter === "unread" ? "background:var(--d-action); color:var(--d-action-fg); border-color:transparent; font-weight:600;" : "background:var(--ui-subtle); color:var(--ui-muted); border-color:var(--ui-border);"}">Ungelesen (${unread})</button>
+        </div>
+        <div class="space-y-2.5">
+          ${items.map(ins => {
+            const pill = ins.source_type === "run" ? "pill-run-dog" : ins.source_type === "gym" ? "pill-gym" : "pill-football";
+            return `
+              <article class="ui-subtle rounded-xl p-3.5 space-y-2" style="${ins.is_read ? "" : "border-color:var(--d-gym);"}">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="${pill} px-2.5 py-0.5 rounded-full text-xs font-semibold">${esc(ins.effect_badge)}</span>
+                  <div class="flex items-center gap-2 text-xs" style="color:var(--ui-muted);">
+                    <span class="tabular-nums">${fmtRelativeDay(ins.event_date)}</span>
+                    ${!ins.is_read ? `<button type="button" data-rid="${ins.id}" class="btn-read font-bold cursor-pointer" style="color:var(--d-club-blue);">✓</button>` : ""}
+                  </div>
+                </div>
+                <h3 class="text-xs font-bold">${esc(ins.title)}</h3>
+                <p class="text-xs leading-relaxed" style="color:var(--ui-muted);">${esc(ins.summary)}</p>
+                <div class="text-xs"><strong style="color:var(--ui-text);">Tipp:</strong> <span style="color:var(--ui-muted);">${esc(ins.recommendation)}</span></div>
+              </article>
+            `;
+          }).join("")}
+        </div>
+      ` : ""}
+    </section>
   `;
 
+  root.querySelectorAll("[data-coach-chart]").forEach(b => b.addEventListener("click", () => {
+    state.activeTab = "progress";
+    state.progressView = "overload";
+    state.selectedFamily = b.dataset.coachChart;
+    render();
+  }));
+  root.querySelectorAll("[data-coach-start]").forEach(b => b.addEventListener("click", () => {
+    const plan = plans.find(pl => pl.family === b.dataset.coachStart);
+    if (!plan) return;
+    openQuickLog("gym", null, null, [{ name: plan.latestName, kind: "strength", saetze: plan.nextDraftSets.map(s => ({ ...s })) }]);
+  }));
+  const vo2Btn = document.getElementById("btn-coach-vo2-modal");
+  if (vo2Btn) vo2Btn.addEventListener("click", openVo2Modal);
+  const toggleFeed = document.getElementById("btn-toggle-coach-feed");
+  if (toggleFeed) toggleFeed.addEventListener("click", () => { state.showCoachFeed = !state.showCoachFeed; render(); });
   root.querySelectorAll("[data-cf]").forEach(b => b.addEventListener("click", () => { state.coachFilter = b.dataset.cf; render(); }));
   const mAll = document.getElementById("btn-mark-all");
   if (mAll) mAll.addEventListener("click", async () => { state.db.insights.forEach(i => { i.is_read = true; }); await persist(); render(); });
@@ -645,7 +839,8 @@ function renderCoach(root) {
     state.db.profile.hr_zone2_max = Number(fd.get("hr_zone2_max")) || 138;
     state.db.profile.hr_threshold_min = Number(fd.get("hr_threshold_min")) || 147;
     const vRaw = fd.get("garmin_vo2max");
-    state.db.profile.garmin_vo2max = vRaw !== "" && vRaw !== null ? Number(vRaw) : null;
+    if (vRaw !== "" && vRaw !== null) recordVo2Max(Number(vRaw), todayISO());
+    else state.db.profile.garmin_vo2max = null;
     state.db.profile.weekly_km_goal = Number(fd.get("weekly_km_goal")) || 15;
     state.db.profile.weekly_gym_goal = Number(fd.get("weekly_gym_goal")) || 2;
     markDataChanged();
@@ -886,15 +1081,49 @@ function stopTimers() {
 
 function openQuickLog(mode = "picker", editObj = null, prefillOther = null, prefillGymEx = null) {
   stopTimers();
-  state.sheetMode = mode;
+  const isRunIntervalPreset = mode === "run_interval";
+  state.sheetMode = isRunIntervalPreset ? "run" : mode;
   state.editing = editObj;
   state.prefillOtherType = prefillOther;
 
-  if (mode === "run") {
+  if (state.sheetMode === "run") {
     const ex = editObj ? state.db.runs.find(r => r.id === editObj.id) : null;
-    state.draftRun = ex
-      ? { datum: ex.datum, mit_hund: Boolean(ex.mit_hund), typ: ex.typ, distanz_km: String(ex.distanz_km), zeit: ex.zeit, pace_min_km: ex.pace_min_km, puls_avg_bpm: ex.puls_avg_bpm ?? "", hoehenmeter_aufstieg: ex.hoehenmeter_aufstieg ?? "", notiz: ex.notiz || "" }
-      : { datum: todayISO(), mit_hund: true, typ: "Lauf mit Hund", distanz_km: "5.00", zeit: "29:30", pace_min_km: "5:54", puls_avg_bpm: "", hoehenmeter_aufstieg: "", notiz: "" };
+    if (ex) {
+      const iv = ex.structure?.intervals || {};
+      state.draftRun = {
+        datum: ex.datum, mit_hund: Boolean(ex.mit_hund), pico_free: Boolean(ex.pico_free),
+        typ: ex.typ, run_kind: ex.run_kind || inferRunKind(ex), surface: ex.surface || inferRunSurface(ex),
+        distanz_km: String(ex.distanz_km), zeit: ex.zeit, pace_min_km: ex.pace_min_km,
+        puls_avg_bpm: ex.puls_avg_bpm ?? "", hoehenmeter_aufstieg: ex.hoehenmeter_aufstieg ?? "",
+        vo2max: ex.vo2max ?? "", notiz: ex.notiz || "",
+        showStructure: Boolean(ex.structure || (ex.run_kind || inferRunKind(ex)) === "interval"),
+        warmup: ex.structure?.warmup || "",
+        interval_reps: iv.reps ?? "",
+        interval_work: iv.work || "",
+        interval_pace: iv.pace || "",
+        interval_rest: iv.rest || "",
+        cooldown: ex.structure?.cooldown || ""
+      };
+    } else if (isRunIntervalPreset) {
+      const p0 = INTERVAL_PRESETS[0];
+      state.draftRun = {
+        datum: todayISO(), mit_hund: false, pico_free: true,
+        typ: "Sportplatz-Intervalle", run_kind: "interval", surface: "track",
+        distanz_km: "5.50", zeit: "30:00", pace_min_km: "5:27",
+        puls_avg_bpm: "", hoehenmeter_aufstieg: "0", vo2max: "", notiz: "Pico frei auf abgesperrtem Sportplatz",
+        showStructure: true, warmup: p0.warmup,
+        interval_reps: String(p0.reps), interval_work: p0.work, interval_pace: p0.pace, interval_rest: p0.rest,
+        cooldown: p0.cooldown
+      };
+    } else {
+      state.draftRun = {
+        datum: todayISO(), mit_hund: true, pico_free: false,
+        typ: "Lauf mit Pico", run_kind: "basis", surface: "road",
+        distanz_km: "5.00", zeit: "29:30", pace_min_km: "5:54",
+        puls_avg_bpm: "", hoehenmeter_aufstieg: "", vo2max: "", notiz: "",
+        showStructure: false, warmup: "", interval_reps: "", interval_work: "", interval_pace: "", interval_rest: "", cooldown: ""
+      };
+    }
   } else if (mode === "gym") {
     if (editObj) {
       const g = state.db.gymWorkouts.find(x => x.id === editObj.id);
@@ -1064,14 +1293,15 @@ function renderSheet() {
     return;
   }
 
-  // --- LAUFEN FAST-LOG MIT PROMINENTEM HUNDE-TOGGLE & LAUFBAND-SCHNELLWAHL ---
+  // --- LAUFEN FAST-LOG MIT HUNDE-TOGGLE, SPORTPLATZ-INTERVALLEN & STRUKTUR ---
   if (state.sheetMode === "run") {
     const d = state.draftRun;
-    const isTreadmill = String(d.typ || "").toLowerCase().includes("laufband");
+    const isTreadmill = d.surface === "treadmill" || String(d.typ || "").toLowerCase().includes("laufband");
     const isTreadmillPostGym = isTreadmill && String(d.notiz || "").toLowerCase().includes("gym");
+    const isSportplatzIv = d.run_kind === "interval" && d.surface === "track";
     sheetTitle.textContent = state.editing ? "Lauf bearbeiten" : "Lauf erfassen";
     sheetBody.innerHTML = `
-      <!-- Prominenter Hunde-Toggle (Standard: Mit Hund = aktiv in Terrakotta) -->
+      <!-- Prominenter Hunde-Toggle -->
       <div class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl" style="background:var(--ui-subtle); border:1px solid var(--ui-border);">
         <button type="button" id="toggle-dog-yes" class="py-3 px-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition" style="${d.mit_hund ? "background:var(--d-run-dog); color:#fff; box-shadow:0 4px 12px color-mix(in srgb, var(--d-run-dog) 35%, transparent);" : "background:transparent; color:var(--ui-muted);"}">
           ${iconDog("w-5 h-5")}
@@ -1083,18 +1313,45 @@ function renderSheet() {
         </button>
       </div>
 
-      <!-- 1-Tap Laufband-Schnellwahl (inkl. nach Gym) -->
+      <!-- 1-Tap Schnellwahl: Sportplatz-Intervalle (Pico frei) & Laufband -->
       <div class="flex flex-wrap items-center gap-1.5">
+        <button type="button" id="preset-sportplatz" class="px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer transition" style="${isSportplatzIv ? "background:var(--d-run-solo); color:#fff; border-color:transparent; box-shadow:var(--glow-run-solo);" : "background:var(--ui-subtle); color:var(--ui-text); border-color:var(--ui-border);"}">Sportplatz · Intervalle (Pico frei)</button>
         <button type="button" id="preset-treadmill" class="px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer transition" style="${isTreadmill && !isTreadmillPostGym ? "background:var(--d-run-solo); color:#fff; border-color:transparent;" : "background:var(--ui-subtle); color:var(--ui-text); border-color:var(--ui-border);"}">Laufband</button>
         <button type="button" id="preset-treadmill-gym" class="px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer transition" style="${isTreadmillPostGym ? "background:var(--d-run-solo); color:#fff; border-color:transparent;" : "background:var(--ui-subtle); color:var(--ui-text); border-color:var(--ui-border);"}">Laufband · nach Gym</button>
       </div>
 
       <form id="ql-run" class="space-y-3.5">
-        <input id="qr-typ" name="typ" list="run-type-datalist" value="${esc(d.typ)}" required class="field-input text-xs" placeholder="Lauf-Bezeichnung" />
+        <!-- Lauf-Art Chips -->
+        <div class="space-y-1.5">
+          <div class="text-xs font-semibold" style="color:var(--ui-muted);">Trainingsart</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${RUN_KINDS.map(k => `
+              <button type="button" data-rkind="${k.id}" class="px-2.5 py-1 rounded-full text-xs font-semibold border cursor-pointer transition" style="${d.run_kind === k.id ? `background:${k.id === "basis" && d.mit_hund ? "var(--d-run-dog)" : "var(--d-run-solo)"}; color:#fff; border-color:transparent;` : "background:var(--ui-subtle); color:var(--ui-muted); border-color:var(--ui-border);"}">${esc(k.label)}</button>
+            `).join("")}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-12 gap-2">
+          <div class="col-span-7">
+            <input id="qr-typ" name="typ" list="run-type-datalist" value="${esc(d.typ)}" required class="field-input text-xs" placeholder="Lauf-Bezeichnung" />
+          </div>
+          <div class="col-span-5">
+            <select id="qr-surf" class="field-input text-xs">
+              ${RUN_SURFACES.map(s => `<option value="${s.id}" ${d.surface === s.id ? "selected" : ""}>${esc(s.label)}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+
+        ${d.surface === "track" || d.pico_free ? `
+          <label class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs cursor-pointer" style="background:color-mix(in srgb, var(--d-run-solo) 10%, var(--ui-subtle)); border:1px solid color-mix(in srgb, var(--d-run-solo) 30%, var(--ui-border));">
+            <input id="qr-picofree" type="checkbox" ${d.pico_free ? "checked" : ""} />
+            <span><strong>Pico frei auf Sportplatz</strong> (ohne Leine – zählt als freie Tempo-/Intervall-Pace)</span>
+          </label>
+        ` : ""}
 
         <div class="space-y-1.5">
           <div class="flex items-center justify-between text-xs" style="color:var(--ui-muted);">
-            <span>Distanz · Zeit · Pace</span>
+            <span>Gesamt-Distanz · Zeit · Ø Pace</span>
             <div class="flex gap-1.5">
               ${[3, 4, 5, 6, 8, 10].map(km => `<button type="button" data-qkm="${km}" class="ui-subtle px-2 py-0.5 rounded text-xs tabular-nums cursor-pointer">${km} km</button>`).join("")}
             </div>
@@ -1106,50 +1363,119 @@ function renderSheet() {
           </div>
         </div>
 
-        <div class="grid grid-cols-3 gap-2">
+        <!-- Strukturierter Lauf-Aufbau (Einlaufen · Intervalle · Auslaufen) -->
+        <div class="ui-subtle rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold">Struktur (Einlaufen · Intervalle · Auslaufen)</span>
+            <button type="button" id="btn-toggle-run-struct" class="text-xs font-semibold cursor-pointer" style="color:var(--d-run-solo);">${d.showStructure ? "Ausblenden ▲" : "+ Details ergänzen ▼"}</button>
+          </div>
+          ${d.showStructure ? `
+            <div class="flex flex-wrap gap-1.5">
+              ${INTERVAL_PRESETS.map((p, idx) => `
+                <button type="button" data-ivp="${idx}" class="px-2.5 py-1 rounded-full text-xs border cursor-pointer" style="background:var(--ui-card); color:var(--ui-text); border-color:var(--ui-border);">${esc(p.label)}</button>
+              `).join("")}
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="block text-xs mb-1" style="color:var(--ui-muted);">Einlaufen</label><input id="qr-wu" value="${esc(d.warmup)}" placeholder="z. B. 10 min / 1,5 km" class="field-input text-xs" style="background:var(--ui-card);" /></div>
+              <div><label class="block text-xs mb-1" style="color:var(--ui-muted);">Auslaufen</label><input id="qr-cd" value="${esc(d.cooldown)}" placeholder="z. B. 10 min locker" class="field-input text-xs" style="background:var(--ui-card);" /></div>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <div><label class="block text-xs mb-1" style="color:var(--ui-muted);">Wdh.</label><input id="qr-ivr" type="number" min="1" value="${esc(d.interval_reps)}" placeholder="6" class="field-input text-xs tabular-nums text-center" style="background:var(--ui-card);" /></div>
+              <div><label class="block text-xs mb-1" style="color:var(--ui-muted);">Strecke/Zeit</label><input id="qr-ivw" value="${esc(d.interval_work)}" placeholder="400 m" class="field-input text-xs text-center" style="background:var(--ui-card);" /></div>
+              <div><label class="block text-xs mb-1" style="color:var(--ui-muted);">Pace</label><input id="qr-ivp" value="${esc(d.interval_pace)}" placeholder="4:10" class="field-input text-xs tabular-nums text-center" style="background:var(--ui-card);" /></div>
+              <div><label class="block text-xs mb-1" style="color:var(--ui-muted);">Pause</label><input id="qr-ivrest" value="${esc(d.interval_rest)}" placeholder="90s" class="field-input text-xs text-center" style="background:var(--ui-card);" /></div>
+            </div>
+          ` : `<div class="text-xs" style="color:var(--ui-muted);">Optional: Ein-/Auslaufen, Intervall-Sätze, Pace &amp; Pause strukturiert erfassen.</div>`}
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <div><label class="block text-xs mb-1" style="color:var(--ui-muted);">Ø Puls</label><input id="qr-hr" name="puls_avg_bpm" type="number" value="${esc(d.puls_avg_bpm)}" placeholder="134" class="field-input tabular-nums text-xs" /></div>
           <div><label class="block text-xs mb-1" style="color:var(--ui-muted);">Höhenm.</label><input id="qr-hm" name="hoehenmeter_aufstieg" type="number" value="${esc(d.hoehenmeter_aufstieg)}" placeholder="0" class="field-input tabular-nums text-xs" /></div>
+          <div><label class="block text-xs mb-1" style="color:var(--ui-muted);">VO₂max (opt.)</label><input id="qr-vo2" name="vo2max" type="number" min="25" max="90" value="${esc(d.vo2max)}" placeholder="${state.db.profile?.garmin_vo2max || 54}" class="field-input tabular-nums text-xs" /></div>
           <div><label class="block text-xs mb-1" style="color:var(--ui-muted);">Datum</label><input id="qr-dt" name="datum" type="date" required value="${esc(d.datum)}" class="field-input tabular-nums text-xs" /></div>
         </div>
 
-        <input id="qr-nt" name="notiz" value="${esc(d.notiz)}" placeholder="Kurze Notiz (z. B. Laufband nach Gym)" class="field-input text-xs" />
+        <input id="qr-nt" name="notiz" value="${esc(d.notiz)}" placeholder="Kurze Notiz (z. B. Gefühl, Untergrund, Hundepausen)" class="field-input text-xs" />
         <button type="submit" class="w-full py-3.5 rounded-xl text-sm font-bold text-white cursor-pointer transition" style="background:${d.mit_hund ? "var(--d-run-dog)" : "var(--d-run-solo)"};">
-          ${d.mit_hund ? "Lauf mit Hund speichern" : (isTreadmill ? "Laufband-Lauf speichern" : "Solo-Lauf speichern")}
+          ${d.run_kind === "interval" ? "Intervall-Lauf speichern" : d.mit_hund ? "Lauf mit Hund speichern" : (isTreadmill ? "Laufband-Lauf speichern" : "Solo-Lauf speichern")}
         </button>
       </form>
     `;
 
     const syncRun = () => {
-      d.typ = document.getElementById("qr-typ").value;
-      d.distanz_km = document.getElementById("qr-d").value;
-      d.zeit = document.getElementById("qr-z").value;
-      d.pace_min_km = document.getElementById("qr-p").value;
-      d.puls_avg_bpm = document.getElementById("qr-hr").value;
-      d.hoehenmeter_aufstieg = document.getElementById("qr-hm").value;
-      d.datum = document.getElementById("qr-dt").value;
-      d.notiz = document.getElementById("qr-nt").value;
+      d.typ = document.getElementById("qr-typ")?.value || d.typ;
+      d.surface = document.getElementById("qr-surf")?.value || d.surface;
+      const pf = document.getElementById("qr-picofree");
+      if (pf) d.pico_free = pf.checked;
+      d.distanz_km = document.getElementById("qr-d")?.value ?? d.distanz_km;
+      d.zeit = document.getElementById("qr-z")?.value ?? d.zeit;
+      d.pace_min_km = document.getElementById("qr-p")?.value ?? d.pace_min_km;
+      d.puls_avg_bpm = document.getElementById("qr-hr")?.value ?? d.puls_avg_bpm;
+      d.hoehenmeter_aufstieg = document.getElementById("qr-hm")?.value ?? d.hoehenmeter_aufstieg;
+      d.vo2max = document.getElementById("qr-vo2")?.value ?? d.vo2max;
+      d.datum = document.getElementById("qr-dt")?.value ?? d.datum;
+      d.notiz = document.getElementById("qr-nt")?.value ?? d.notiz;
+      if (d.showStructure) {
+        d.warmup = document.getElementById("qr-wu")?.value ?? d.warmup;
+        d.cooldown = document.getElementById("qr-cd")?.value ?? d.cooldown;
+        d.interval_reps = document.getElementById("qr-ivr")?.value ?? d.interval_reps;
+        d.interval_work = document.getElementById("qr-ivw")?.value ?? d.interval_work;
+        d.interval_pace = document.getElementById("qr-ivp")?.value ?? d.interval_pace;
+        d.interval_rest = document.getElementById("qr-ivrest")?.value ?? d.interval_rest;
+      }
     };
 
     document.getElementById("toggle-dog-yes").addEventListener("click", () => {
-      syncRun(); d.mit_hund = true;
-      if (!d.typ || d.typ === "Solo-Lauf" || d.typ === "Laufband-Einheit") d.typ = "Lauf mit Hund";
+      syncRun(); d.mit_hund = true; d.pico_free = false;
+      if (d.surface === "treadmill") d.surface = "road";
+      if (!d.typ || ["Solo-Lauf", "Laufband-Einheit", "Sportplatz-Intervalle"].includes(d.typ)) d.typ = "Lauf mit Pico";
       renderSheet();
     });
     document.getElementById("toggle-dog-no").addEventListener("click", () => {
       syncRun(); d.mit_hund = false;
-      if (!d.typ || d.typ === "Lauf mit Hund") d.typ = "Solo-Lauf";
+      if (!d.typ || d.typ === "Lauf mit Hund" || d.typ === "Lauf mit Pico") d.typ = "Solo-Lauf";
+      renderSheet();
+    });
+    document.getElementById("preset-sportplatz").addEventListener("click", () => {
+      syncRun();
+      d.mit_hund = false; d.pico_free = true; d.run_kind = "interval"; d.surface = "track";
+      d.typ = "Sportplatz-Intervalle"; d.hoehenmeter_aufstieg = "0"; d.showStructure = true;
+      if (!d.interval_reps && !d.interval_work) {
+        const p0 = INTERVAL_PRESETS[0];
+        d.warmup = p0.warmup; d.interval_reps = String(p0.reps); d.interval_work = p0.work; d.interval_pace = p0.pace; d.interval_rest = p0.rest; d.cooldown = p0.cooldown;
+      }
+      if (!d.notiz || d.notiz === "Laufband" || d.notiz === "Laufband nach Gym") d.notiz = "Pico frei auf abgesperrtem Sportplatz";
       renderSheet();
     });
     document.getElementById("preset-treadmill").addEventListener("click", () => {
-      syncRun(); d.mit_hund = false; d.typ = "Laufband-Einheit"; d.hoehenmeter_aufstieg = "0";
-      if (!d.notiz || d.notiz === "Laufband nach Gym") d.notiz = "Laufband";
+      syncRun(); d.mit_hund = false; d.pico_free = false; d.surface = "treadmill"; d.run_kind = "tempo"; d.typ = "Laufband-Einheit"; d.hoehenmeter_aufstieg = "0";
+      if (!d.notiz || d.notiz === "Laufband nach Gym" || d.notiz.includes("Sportplatz")) d.notiz = "Laufband";
       renderSheet();
     });
     document.getElementById("preset-treadmill-gym").addEventListener("click", () => {
-      syncRun(); d.mit_hund = false; d.typ = "Laufband-Einheit"; d.hoehenmeter_aufstieg = "0";
-      if (!d.notiz || d.notiz === "Laufband") d.notiz = "Laufband nach Gym";
+      syncRun(); d.mit_hund = false; d.pico_free = false; d.surface = "treadmill"; d.run_kind = "tempo"; d.typ = "Laufband-Einheit"; d.hoehenmeter_aufstieg = "0";
+      if (!d.notiz || d.notiz === "Laufband" || d.notiz.includes("Sportplatz")) d.notiz = "Laufband nach Gym";
       renderSheet();
     });
+    sheetBody.querySelectorAll("[data-rkind]").forEach(b => b.addEventListener("click", () => {
+      syncRun();
+      d.run_kind = b.dataset.rkind;
+      if (d.run_kind === "interval") {
+        d.showStructure = true;
+        if (d.surface === "road" && !d.mit_hund) d.surface = "track";
+      }
+      renderSheet();
+    }));
+    document.getElementById("qr-surf").addEventListener("change", () => { syncRun(); renderSheet(); });
+    document.getElementById("btn-toggle-run-struct").addEventListener("click", () => { syncRun(); d.showStructure = !d.showStructure; renderSheet(); });
+    sheetBody.querySelectorAll("[data-ivp]").forEach(b => b.addEventListener("click", () => {
+      syncRun();
+      const pr = INTERVAL_PRESETS[Number(b.dataset.ivp)];
+      if (!pr) return;
+      d.run_kind = "interval";
+      d.warmup = pr.warmup; d.interval_reps = String(pr.reps); d.interval_work = pr.work; d.interval_pace = pr.pace; d.interval_rest = pr.rest; d.cooldown = pr.cooldown;
+      renderSheet();
+    }));
 
     const dI = document.getElementById("qr-d"), zI = document.getElementById("qr-z"), pI = document.getElementById("qr-p");
     const autoP = () => { const dv = parseFloat(dI.value), sv = parseDurSec(zI.value); if (dv > 0 && sv > 0) pI.value = fmtPace(sv / dv); };
@@ -1158,7 +1484,23 @@ function renderSheet() {
 
     document.getElementById("ql-run").addEventListener("submit", async e => {
       e.preventDefault(); syncRun();
-      const rec = normalizeRunRecord({ ...d, mit_hund: d.mit_hund }, state.editing?.id || uid());
+      const hasStruct = Boolean(d.warmup.trim() || d.cooldown.trim() || d.interval_reps || d.interval_work.trim() || d.interval_pace.trim() || d.interval_rest.trim());
+      const structure = hasStruct ? {
+        warmup: d.warmup.trim(),
+        intervals: (d.interval_reps || d.interval_work.trim() || d.interval_pace.trim() || d.interval_rest.trim())
+          ? { reps: d.interval_reps ? Number(d.interval_reps) : null, work: d.interval_work.trim(), pace: d.interval_pace.trim(), rest: d.interval_rest.trim() }
+          : null,
+        cooldown: d.cooldown.trim()
+      } : null;
+
+      const rec = normalizeRunRecord({
+        datum: d.datum, typ: d.typ, mit_hund: d.mit_hund, pico_free: d.pico_free,
+        run_kind: d.run_kind, surface: d.surface, structure,
+        distanz_km: d.distanz_km, zeit: d.zeit, pace_min_km: d.pace_min_km,
+        puls_avg_bpm: d.puls_avg_bpm, hoehenmeter_aufstieg: d.hoehenmeter_aufstieg,
+        vo2max: d.vo2max, notiz: d.notiz
+      }, state.editing?.id || uid());
+      if (rec.vo2max) recordVo2Max(rec.vo2max, rec.datum);
       if (state.editing) state.db.runs[state.db.runs.findIndex(r => r.id === state.editing.id)] = rec;
       else state.db.runs.push(rec);
       markDataChanged();
@@ -1916,6 +2258,10 @@ function buildExportJson() {
     profil: { ...state.db.profile, metriken_aktuell: { garmin_vo2max: state.db.profile.garmin_vo2max, lauf_gesamt_km: Number(totalKm.toFixed(2)), lauf_anzahl: state.db.runs.length, gym_anzahl_dokumentiert: state.db.gymWorkouts.length } },
     laufeinheiten: [...state.db.runs].sort((a, b) => a.datum.localeCompare(b.datum)).map(r => {
       const obj = { datum: r.datum, typ: r.typ, mit_hund: Boolean(r.mit_hund), distanz_km: r.distanz_km, zeit: r.zeit, pace_min_km: r.pace_min_km, puls_avg_bpm: r.puls_avg_bpm, hoehenmeter_aufstieg: r.hoehenmeter_aufstieg };
+      if (r.run_kind) obj.run_kind = r.run_kind;
+      if (r.surface) obj.surface = r.surface;
+      if (r.pico_free) obj.pico_free = true;
+      if (r.structure) obj.structure = r.structure;
       if (r.vo2max != null) obj.vo2max = r.vo2max;
       if (r.notiz) obj.notiz = r.notiz;
       return obj;
@@ -2115,15 +2461,103 @@ rBtn.addEventListener("click", async () => {
   buildSeedDatabase(); await persist(); syncText.value = JSON.stringify(buildExportJson(), null, 2); syncPreview.classList.add("hidden"); render(); showToast("Zurückgesetzt");
 });
 
+// VO2max Quick-Edit Modal
+const vo2Modal = document.getElementById("vo2-modal");
+const vo2Body = document.getElementById("vo2-modal-body");
+let draftVo2 = { value: 54, datum: todayISO() };
+
+function openVo2Modal() {
+  draftVo2 = { value: Number(state.db.profile?.garmin_vo2max) || 54, datum: todayISO() };
+  renderVo2Modal();
+  vo2Modal.classList.remove("hidden");
+  vo2Modal.classList.add("flex");
+}
+function closeVo2Modal() {
+  vo2Modal.classList.add("hidden");
+  vo2Modal.classList.remove("flex");
+}
+function renderVo2Modal() {
+  const hist = [...(state.db.profile?.vo2max_history || [])].sort((a, b) => b.datum.localeCompare(a.datum));
+  vo2Body.innerHTML = `
+    <div class="ui-subtle rounded-2xl p-4 space-y-3 text-center">
+      <div class="text-xs font-semibold" style="color:var(--ui-muted);">Aktueller Garmin VO₂max</div>
+      <div class="flex items-center justify-center gap-3">
+        <button type="button" id="vo2-minus" class="stepper-btn w-12 h-12 text-xl">−</button>
+        <input id="vo2-val" type="number" min="20" max="95" value="${draftVo2.value}" class="field-input w-20 text-center text-2xl font-bold tabular-nums" style="background:var(--ui-card);" />
+        <button type="button" id="vo2-plus" class="stepper-btn w-12 h-12 text-xl">+</button>
+      </div>
+      <div>
+        <label class="block text-xs mb-1" style="color:var(--ui-muted);">Datum</label>
+        <input id="vo2-date" type="date" value="${esc(draftVo2.datum)}" class="field-input text-xs tabular-nums text-center" style="background:var(--ui-card);" />
+      </div>
+      <button type="button" id="vo2-save" class="w-full py-3 rounded-xl text-sm font-bold text-white cursor-pointer glow-run-solo" style="background:var(--d-run-solo);">VO₂max speichern</button>
+    </div>
+
+    <div class="space-y-2">
+      <div class="text-xs font-semibold" style="color:var(--ui-muted);">Verlauf (${hist.length})</div>
+      ${hist.length ? `
+        <div class="space-y-1.5 text-xs tabular-nums">
+          ${hist.map((h, i) => {
+            const prev = hist[i + 1];
+            const diff = prev ? h.value - prev.value : 0;
+            const diffStr = diff > 0 ? `<span style="color:var(--d-football);">+${diff} ▲</span>` : diff < 0 ? `<span style="color:var(--d-run-dog);">${diff} ▼</span>` : "";
+            return `
+              <div class="ui-subtle rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <strong class="text-sm" style="color:var(--d-run-solo);">${h.value}</strong>
+                  ${diffStr}
+                  <span style="color:var(--ui-muted);">${fmtDate(h.datum)}</span>
+                </div>
+                <button type="button" data-del-vo2="${esc(h.datum)}" class="text-xs cursor-pointer" style="color:var(--ui-muted);">✕</button>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      ` : `<div class="text-xs" style="color:var(--ui-muted);">Noch keine Verlaufs-Einträge.</div>`}
+    </div>
+  `;
+
+  document.getElementById("vo2-minus").addEventListener("click", () => {
+    draftVo2.value = Math.max(20, (Number(document.getElementById("vo2-val").value) || 54) - 1);
+    renderVo2Modal();
+  });
+  document.getElementById("vo2-plus").addEventListener("click", () => {
+    draftVo2.value = Math.min(95, (Number(document.getElementById("vo2-val").value) || 54) + 1);
+    renderVo2Modal();
+  });
+  document.getElementById("vo2-date").addEventListener("change", e => { draftVo2.datum = e.target.value; });
+  document.getElementById("vo2-save").addEventListener("click", async () => {
+    const val = Number(document.getElementById("vo2-val").value);
+    const dt = document.getElementById("vo2-date").value || todayISO();
+    if (!recordVo2Max(val, dt)) return showToast("Ungültiger VO₂max", "Bitte Wert zwischen 20 und 95 eingeben.");
+    markDataChanged();
+    await persist();
+    closeVo2Modal();
+    render();
+    showToast("VO₂max aktualisiert", `Neuer Stand: ${val} (${fmtDate(dt)})`);
+  });
+  vo2Body.querySelectorAll("[data-del-vo2]").forEach(b => b.addEventListener("click", async () => {
+    state.db.profile.vo2max_history = (state.db.profile.vo2max_history || []).filter(h => h.datum !== b.dataset.delVo2);
+    const latest = state.db.profile.vo2max_history[state.db.profile.vo2max_history.length - 1];
+    if (latest) state.db.profile.garmin_vo2max = latest.value;
+    markDataChanged();
+    await persist();
+    renderVo2Modal();
+    render();
+  }));
+}
+
 // Global events
+document.getElementById("hdr-vo2").addEventListener("click", openVo2Modal);
+document.getElementById("btn-close-vo2").addEventListener("click", closeVo2Modal);
 document.querySelectorAll("[data-set-style]").forEach(b => b.addEventListener("click", () => { applyStyleProfile(b.dataset.setStyle); render(); }));
 document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => { state.activeTab = b.dataset.tab; render(); }));
 document.getElementById("btn-desktop-log").addEventListener("click", () => openQuickLog("picker"));
 document.getElementById("btn-mobile-log").addEventListener("click", () => openQuickLog("picker"));
 document.getElementById("btn-sheet-close").addEventListener("click", closeQuickLog);
 sheetBackBtn.addEventListener("click", () => openQuickLog("picker"));
-[sheetEl, syncModal].forEach(m => m.addEventListener("click", e => { if (e.target === m) { closeQuickLog(); closeSyncModal(); } }));
-document.addEventListener("keydown", e => { if (e.key === "Escape") { closeQuickLog(); closeSyncModal(); } });
+[sheetEl, syncModal, vo2Modal].forEach(m => m.addEventListener("click", e => { if (e.target === m) { closeQuickLog(); closeSyncModal(); closeVo2Modal(); } }));
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeQuickLog(); closeSyncModal(); closeVo2Modal(); } });
 
 // PWA Install-Prompt & Service Worker Registrierung inkl. Update-Hinweis
 const pwaState = { deferredPrompt: null };
